@@ -8,6 +8,7 @@
     "dev": "concurrently -k -n ui,api \"vite\" \"npm run api\"",
     "api": "node --env-file-if-exists=server/.env server/index.ts",
     "check": "tsc --noEmit",
+    "test": "node --test",
     "build": "npm run check && vite build",
     "preview": "concurrently -k -n ui,api \"vite preview\" \"npm run api\""
   },

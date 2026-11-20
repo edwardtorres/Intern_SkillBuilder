@@ -19,10 +19,17 @@ const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '
 const boundedText = (value: unknown, limit: number) => typeof value === 'string' ? value.slice(0, limit) : ''
 
 export function guardReply(raw: string, protectedText: string[]): string {
-  const prose = raw.replace(/(?:`{3,}|~{3,})[\s\S]*?(?:(?:`{3,}|~{3,})|$)/g, '')
-  if (/^\s*(?:def\s+\w+\s*\(|(?:async\s+)?function\b|(?:const|let|var)\s+\w+\s*=|(?:return|import)\s+\S.*[;()[\]{}]|\w+\s*=>)/im.test(prose)) return fallback
+  const prose = raw
+    .replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '')
+    .replace(/`+[^`\n]+`+/g, '')
+  if (/(?:\bdef\s+\w+\s*\(|\bfunction\s*\w*\s*\(|\b(?:const|let|var)\s+\w+\s*=|=>|\b(?:the correct (?:choice|answer) is)\b)/i.test(prose)) return fallback
+  if (/^\s*(?:return\b.*[;()[\]{}]|import\s+\S+|\w+\s*=\s*\S+)/im.test(prose)) return fallback
   const normalized = normalize(prose)
-  if (protectedText.some((text) => normalized.includes(normalize(text)))) return fallback
+  const words = new Set(prose.toLowerCase().match(/[a-z0-9]+/g))
+  if (protectedText.some((text) => {
+    const fragment = normalize(text)
+    return fragment.length >= 6 ? normalized.includes(fragment) : words.has(fragment)
+  })) return fallback
   const result = prose.trim().split(/\s+/).filter(Boolean).slice(0, 120).join(' ')
   return result || fallback
 }
@@ -34,7 +41,7 @@ function makeRequestContext(problem: Problem, body: Request['body']) {
     .filter((line) => normalize(line).length >= 16 && !/^\s*(function|def)\b/.test(line))
   const answer = problem.type !== 'code' ? problem.options[choiceGrading[problem.id][0]] : ''
   const protectedText = [...sources, ...fragments]
-  if (normalize(answer).length >= 6) protectedText.push(answer)
+  if (answer) protectedText.push(answer)
   const fullReferences = sources.map(normalize)
   const redact = (value: unknown, limit: number) => {
     const text = boundedText(value, limit)

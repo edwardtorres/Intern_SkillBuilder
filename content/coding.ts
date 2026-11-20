@@ -60,7 +60,7 @@ export const coding = [
   exercise('busiest-window', 'Busiest Pickup Window', 'Medium', 'Sliding window', 'busiestWindow', 'counts, width',
     'Each number is the count of pickups in one hour. Return the maximum number of pickups in any **width** consecutive hours. For a nonpositive width or a width greater than the number of hours, return zero.',
     ['There are at most 10,000 hourly counts.', 'Counts are nonnegative integers.'],
-    [{ args: [[2, 8, 1, 7, 3], 3], expected: 12 }, { args: [[6, 4], 3], expected: 0 }],
+    [{ args: [[2, 8, 1, 7, 3], 3], expected: 16 }, { args: [[6, 4], 3], expected: 0 }],
     ['How much does a sum change when you shift its window by one position?', 'A fixed-size sliding window updates the sum with one addition and one subtraction.', 'Sum the first full window. Slide it across, subtracting the outgoing count and adding the incoming count. Track the largest sum.']),
   exercise('warehouse-route', 'Warehouse Route', 'Medium', 'Breadth-first search', 'warehouseRoute', 'floor',
     'Given a rectangular floor plan, find the minimum number of moves from its top-left to its bottom-right. You may move up, down, left, or right. **0** is walkable and **1** is blocked. Return **-1** if you cannot reach the goal.',

@@ -1,0 +1,42 @@
+{
+  "name": "intern-prep",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "postinstall": "node scripts/prepare-python.mjs",
+    "dev": "concurrently -k -n ui,api \"vite\" \"npm run api\"",
+    "api": "node --env-file-if-exists=server/.env server/index.ts",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build",
+    "preview": "concurrently -k -n ui,api \"vite preview\" \"npm run api\""
+  },
+  "dependencies": {
+    "@fontsource-variable/inter-tight": "^5",
+    "@fontsource-variable/jetbrains-mono": "^5",
+    "@google/genai": "^1",
+    "@monaco-editor/react": "^4",
+    "dexie": "^4",
+    "dexie-react-hooks": "^4",
+    "express": "^5",
+    "lucide-react": "^0.468.0",
+    "monaco-editor": "^0.52.2",
+    "pyodide": "0.28.3",
+    "react": "^19",
+    "react-dom": "^19",
+    "react-markdown": "^10",
+    "react-router-dom": "^7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4",
+    "@types/express": "^5",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5",
+    "concurrently": "^9",
+    "tailwindcss": "^4",
+    "typescript": "~5.9.3",
+    "vite": "^7"
+  }
+}

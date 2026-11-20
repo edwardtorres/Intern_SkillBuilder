@@ -1,0 +1,55 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowDownRight, ArrowRight, Menu, X } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+
+const links = [
+  ['/', 'Tracks'], ['/review', 'Review Queue'], ['/interview', 'Interview Mode'], ['/stats', 'Stats'], ['/settings', 'Settings'],
+]
+
+export function CircleArrow({ diagonal = false }: { diagonal?: boolean }) {
+  return <span className="circle-arrow" aria-hidden="true">{diagonal ? <ArrowDownRight size={20} /> : <ArrowRight size={20} />}</span>
+}
+
+export function Shell() {
+  const [open, setOpen] = useState(false)
+  const location = useLocation()
+  const menu = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  useEffect(() => { setOpen(false) }, [location.pathname])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [location.pathname])
+
+  return (
+    <>
+      <div className="backdrop" aria-hidden="true"><div /></div>
+      <a className="skip-link" href="#main">Skip to content</a>
+      <header className="site-header page-gutter">
+        <div className="header-inner">
+          <Link className="brand" to="/">
+            <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+            Intern Prep
+          </Link>
+          <nav className="desktop-nav" aria-label="Primary">
+            <NavLink end to="/">Tracks</NavLink>
+            <NavLink to="/review">Review Queue</NavLink>
+            <NavLink to="/interview">Interview Mode</NavLink>
+          </nav>
+          <div className="menu-anchor" ref={menu} onBlur={(event) => {
+            if (!menu.current?.contains(event.relatedTarget)) setOpen(false)
+          }} onKeyDown={(event) => {
+            if (event.key === 'Escape' && open) { setOpen(false); trigger.current?.focus() }
+          }}>
+            <button ref={trigger} className="menu-trigger" aria-expanded={open} aria-controls="navigation-menu" onClick={() => setOpen(!open)}>
+              <span>Menu</span>{open ? <X size={17} /> : <Menu size={19} />}
+            </button>
+            {open && <nav id="navigation-menu" className="menu-popover" aria-label="All pages">
+              {links.map(([path, label]) => <NavLink end key={path} to={path} onClick={() => setOpen(false)}>{label}<span className="status-dot" /></NavLink>)}
+            </nav>}
+          </div>
+        </div>
+      </header>
+      <Outlet />
+    </>
+  )
+}

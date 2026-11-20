@@ -51,4 +51,10 @@ export interface TestResult {
 export interface RunResult {
   cases: TestResult[]
   error?: string
+  runtimeUnavailable?: boolean
+}
+
+export interface ChoiceResult {
+  passed: boolean
+  explanation: string
 }

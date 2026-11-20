@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { ArrowUp, Lightbulb } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { apiRequest, errorMessage } from '../api'
+import { db, updateProgress } from '../db'
+import type { Progress } from '../db'
+import type { Language, Problem, RevealedHint } from '../../content/types'
+
+type MascotState = 'idle' | 'thinking' | 'celebrating'
+
+function Mascot({ state }: { state: MascotState }) {
+  return <svg className={'mascot mascot-' + state} viewBox="0 0 126 108" aria-hidden="true" fill="none">
+    <path className="mascot-spark" d="M22 23v12M16 29h12M104 19v9M99.5 23.5h9M113 49v8M109 53h8" stroke="#ffc2ad" strokeWidth="2" strokeLinecap="round" />
+    <ellipse cx="62" cy="96" rx="35" ry="6" fill="#061726" opacity=".65" />
+    <path d="M56 18c-9 2-17 9-20 21-3 9-1 12-9 18-5 4-8 7-7 12 1 4 6 5 13 2-1 12-1 23 6 25 5 2 10-1 14-7 6 2 14 2 20-1 5 6 10 8 15 5 5-2 6-10 2-20 5 1 13 1 16-4 3-5-1-9-6-11-8-3-10-4-12-15-2-11-13-26-24-26-3 0-5 1-8 1Z" fill="#e9f4f8" stroke="#081b2b" strokeWidth="2.2" strokeLinejoin="round" />
+    <path d="M59 17c-1-6 0-10 5-12m-3 12c4-4 8-6 13-5" stroke="#e9f4f8" strokeWidth="2.5" strokeLinecap="round" />
+    <g className="mascot-face"><ellipse cx="47" cy="51" rx="2.9" ry="4.2" fill="#081b2b" /><ellipse cx="70" cy="51" rx="2.9" ry="4.2" fill="#081b2b" />
+    <path d="M54 60c3 4 7 4 10 0" stroke="#081b2b" strokeWidth="2.2" strokeLinecap="round" />
+    <ellipse cx="41" cy="59" rx="4" ry="2" fill="#ed9b89" /><ellipse cx="77" cy="59" rx="4" ry="2" fill="#ed9b89" /></g>
+    <path d="M47 83c-2-4-3-7-2-11m36 11c1-3 1-7 0-10" stroke="#a3bfd0" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+}
+
+interface TutorProps {
+  problem: Problem
+  work: string
+  language?: Language
+  progress: Progress
+  resultSummary: string
+  celebrating: boolean
+}
+
+export function Tutor({ problem, work, language, progress, resultSummary, celebrating }: TutorProps) {
+  const turns = useLiveQuery(() => db.chat.where('problemId').equals(problem.id).sortBy('id'), [problem.id], [])
+  const [input, setInput] = useState('')
+  const [pending, setPending] = useState(false)
+  const [hintBusy, setHintBusy] = useState(false)
+  const [partial, setPartial] = useState('')
+  const [error, setError] = useState('')
+  const request = useRef<AbortController | null>(null)
+  const scrollArea = useRef<HTMLDivElement>(null)
+  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight
+  }, [turns, partial, pending])
+
+  async function hint() {
+    if (hintBusy || problem.type !== 'code' || progress.hintLevel >= 3) return
+    setHintBusy(true)
+    setError('')
+    try {
+      await db.transaction('rw', db.progress, db.chat, async () => {
+        await updateProgress(problem.id, (score) => {
+          if (score.hintLevel < 3) score.hintLevel = (score.hintLevel + 1) as RevealedHint
+        })
+        const score = await db.progress.get(problem.id)
+        if (score?.hintLevel && score.hintLevel > progress.hintLevel) {
+          const level = score.hintLevel
+          const label = ['Nudge', 'Pattern', 'Outline'][level - 1]
+          await db.chat.add({ problemId: problem.id, role: 'assistant', text: 'Hint ' + level + ' · ' + label + '\n' + problem.hints[level - 1] })
+        }
+      })
+    } catch {
+      setError('The browser could not save the hint.')
+    } finally {
+      setHintBusy(false)
+    }
+  }
+
+  async function ask(event: FormEvent) {
+    event.preventDefault()
+    const question = input.trim()
+    if (!question || request.current) return
+    const controller = new AbortController()
+    request.current = controller
+    setPending(true)
+    setError('')
+    setInput('')
+    let answer = ''
+    try {
+      await db.chat.add({ problemId: problem.id, role: 'learner', text: question })
+      const response = await apiRequest(problem.id, 'tutor', {
+        question, work, language, hintLevel: progress.hintLevel, passed: progress.solved,
+        results: resultSummary, history: turns.slice(-8),
+      }, controller.signal)
+      const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
+      if (!reader) throw new Error('The tutor returned an empty response.')
+      let buffer = ''
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += value
+        const events = buffer.split('\n\n')
+        buffer = events.pop() ?? ''
+        for (const event of events) {
+          if (event.startsWith('data: ')) answer += JSON.parse(event.slice(6))
+        }
+        setPartial(answer)
+      }
+      if (!answer.trim()) throw new Error('The tutor returned an empty response. Try asking again.')
+      await db.chat.add({ problemId: problem.id, role: 'assistant', text: answer })
+    } catch (problem) {
+      if (!controller.signal.aborted) {
+        setError(errorMessage(problem))
+        setInput(question)
+      }
+    } finally {
+      request.current = null
+      setPending(false)
+      setPartial('')
+    }
+  }
+
+  const mascotState = pending ? 'thinking' : celebrating ? 'celebrating' : 'idle'
+  return <section className="tutor-area" aria-labelledby="tutor-title">
+    <div className="tutor-bubble">
+      <div className="panel-heading">
+        <h2 id="tutor-title"><span className="status-dot accent-dot" /> AI Assistant</h2>
+        {problem.type === 'code' && <button className="hint-button" disabled={progress.hintLevel === 3 || hintBusy} onClick={() => void hint()}>
+          <Lightbulb size={16} aria-hidden="true" /> {progress.hintLevel === 3 ? 'Hints used' : 'Next hint'} <span>{progress.hintLevel}/3</span>
+        </button>}
+      </div>
+      <div className="chat-history" role="log" ref={scrollArea} aria-label="Tutor conversation">
+        {turns.length === 0 && <p className="chat-turn assistant">Where are you stuck? Tell me what you’ve tried so far.</p>}
+        {turns.map((turn) => <p className={'chat-turn ' + turn.role} key={turn.id}>{turn.text}</p>)}
+        {pending && !partial && <p className="chat-turn assistant">Thinking…</p>}
+        {partial && <p className="chat-turn assistant">{partial}</p>}
+      </div>
+      {error && <p className="tutor-error" role="alert">{error}</p>}
+      <form className="chat-form" onSubmit={ask}>
+        <label className="sr-only" htmlFor="tutor-input">Ask the tutor</label>
+        <input id="tutor-input" placeholder="Ask the tutor…" value={input} onChange={(event) => setInput(event.target.value)} maxLength={1600} />
+        <button type="submit" title="Send message" aria-label="Send message" disabled={pending || !input.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
+      </form>
+    </div>
+    <Mascot state={mascotState} />
+  </section>
+}

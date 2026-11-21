@@ -23,6 +23,7 @@ export default defineConfig({
       },
     },
   ],
+  optimizeDeps: { include: ['sql.js'] },
   server: {
     host: '127.0.0.1',
     port: 5173,

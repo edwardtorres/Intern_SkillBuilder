@@ -1,6 +1,6 @@
 # Intern Prep
 
-A local interview practice app with original retail-themed exercises and a Socratic tutor. Phase 1 includes 12 JavaScript and Python challenges, 10 OOP questions, 8 Git and Agile scenarios, a simulated Git terminal, and 6 systems and cloud questions.
+A local interview practice app with original retail-themed exercises and a Socratic tutor. It includes 12 JavaScript and Python challenges, 12 SQLite query exercises, 6 database concept questions, 10 OOP questions, 8 Git and Agile scenarios, a simulated Git terminal, and 6 systems and cloud questions.
 
 ## Run locally
 
@@ -31,16 +31,22 @@ Live chat sends the current problem, draft, test summary, hint level, and recent
 - IndexedDB stores language settings, drafts, attempts, time spent, chat, and progress in the current browser. Settings includes a progress reset.
 - Monaco and Pyodide are served locally. JavaScript and Python run in isolated browser workers with a three-second execution limit after startup. Hidden tests are delivered to the browser on submission for local execution.
 
+## Phase 2A
+
+- **Review Queue** shows due and upcoming problems. Level 2 or 3 hints, revealing a reference, or reaching three failed submissions before a first solve schedule a review for the next local day. A due solve with no hints and at most one failed submission advances the interval to three days, then seven days. A struggle resets the interval to one day. The third clean solve removes the problem from the queue. The menu counts due and overdue items.
+- **SQL & Databases** uses a seeded SQLite database in a browser worker with a three-second limit. Open the Task card’s **Retail database schema**, then use **Run** to see a results grid or **Submit** to grade the same query against both retail datasets. Column names are aliases for grading. Exercises that specify sorting check the row order.
+- **Interview Mode** runs one track exercise, or a mock with one unsolved easy and one unsolved medium DSA problem. Choose 30 or 45 minutes and write your explanation in **Think out loud**. Submission or expiry saves the work and time, runs the final tests, and requests a four-category Gemini rubric. Finished sessions and review retries are available from **Interview history**. Reopening an expired session finishes it if the app was closed before the timer ended.
+
 ## Project layout
 
 | Path | Purpose |
 | --- | --- |
 | `src/` | React UI, Monaco workspace, workers, and Dexie persistence |
-| `content/coding.ts` and `content/questions.ts` | Prompts, examples, signatures, starters, hints, and question options |
+| `content/` | Prompts, examples, starters, hints, question options, and the deterministic retail seed |
 | `content/private/` | Hidden cases, reference implementations, and answer keys |
 | `server/` | Express API and Gemini proxy |
 | `AUDIT.md` | Brief audit after each Codex work session |
 
 To add an exercise, give it a unique ID in the public catalog and add the corresponding grading data under `content/private/`. Run `npm test` to verify the fixtures.
 
-Phase 2 covers SQL, behavioral practice, timed interviews, the review queue, and a Judge0 adapter for Java and C++. Web and backend questions, a dedicated stats page, and deployment are still planned.
+Behavioral practice and a Judge0 adapter for Java and C++ are planned for later phases, along with web and backend questions, a dedicated stats page, and deployment.

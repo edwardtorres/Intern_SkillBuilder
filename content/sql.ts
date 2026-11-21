@@ -47,7 +47,7 @@ export const sqlProblems = [
     ['category', 'sku', 'price', 'price_rank'], false, ['What differs between ROW_NUMBER, RANK, and DENSE_RANK when two prices tie?', 'Rank by price inside each category and keep the SKU out of the window sort.', 'Calculate RANK in an inner query by category and descending price, then filter ranks in the outer query.']),
 ]
 
-export const sqlQuestions: ChoiceProblem[] = [
+const concepts: Omit<ChoiceProblem, 'track' | 'type'>[] = [
   { id: 'db-normalize', title: 'One Address per Store', difficulty: 'Easy', pattern: 'Normalization',
     prompt: 'An order export repeats a store address on every row. Where should the address live in a normalized database?',
     options: ['In every order row', 'In the store table, referenced by an ID from orders', 'In every product row', 'In the order quantity field'] },
@@ -66,4 +66,6 @@ export const sqlQuestions: ChoiceProblem[] = [
   { id: 'db-atomicity', title: 'All or Nothing Transfer', difficulty: 'Easy', pattern: 'ACID',
     prompt: 'A transfer subtracts parts from one store and adds them to another. Both operations must succeed or both must roll back. Which ACID property describes this?',
     options: ['Durability', 'Isolation', 'Consistency', 'Atomicity'] },
-].map((problem) => ({ ...problem, track: 'sql', type: 'choice' })) as ChoiceProblem[]
+]
+
+export const sqlQuestions: ChoiceProblem[] = concepts.map((problem) => ({ ...problem, track: 'sql', type: 'choice' }))

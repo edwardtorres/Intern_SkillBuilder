@@ -105,4 +105,5 @@ test('SQL grading ignores aliases and checks duplicates, value types, and reques
   assert.match(gradeSql({ ...reordered, rows: [[2], [2], [1]] }, expected, false), /values/)
   assert.match(gradeSql({ ...reordered, rows: [['1'], [2], [1]] }, expected, false), /values/)
   assert.match(gradeSql({ ...reordered, columns: ['a', 'b'] }, expected, false), /columns/)
+  assert.match(gradeSql({ columns: ['x'], rows: [[Infinity]] }, { columns: ['x'], rows: [[null]] }, false), /values/)
 })

@@ -52,7 +52,7 @@ export function Dashboard() {
                   style={{ '--mastery': percent + '%' } as CSSProperties}
                   aria-label={track.title + ', ' + percent + '% mastery'}>
                   <span className="skill-icon"><TrackIcon track={track.id} size={24} /></span>
-                  <span className="skill-title">{track.title}<small>{collection.length} {track.id === 'dsa' ? 'challenges' : 'questions'}</small></span>
+                  <span className="skill-title">{track.title}<small>{collection.length} {track.id === 'dsa' ? 'challenges' : track.id === 'sql' ? 'exercises' : 'questions'}</small></span>
                   <span className="skill-score"><strong>{percent}</strong>%</span>
                   <ArrowRight size={19} className="skill-arrow" aria-hidden="true" />
                 </Link>

@@ -37,7 +37,8 @@ export function queryRetail(sql: SqlJsStatic, query: string, variant: number) {
 export function gradeSql(actual: SqlGrid, expected: SqlGrid, ordered: boolean): string | undefined {
   if (actual.columns.length !== expected.columns.length) return 'Expected ' + expected.columns.length + ' columns.'
   if (actual.rows.length !== expected.rows.length) return 'Expected ' + expected.rows.length + ' rows, received ' + actual.rows.length + '.'
-  const encode = (grid: SqlGrid) => grid.rows.map((row) => JSON.stringify(row))
+  const encode = (grid: SqlGrid) => grid.rows.map((row) => JSON.stringify(row.map((value) =>
+    typeof value === 'number' && !Number.isFinite(value) ? { number: String(value) } : value)))
   const actualRows = encode(actual)
   const expectedRows = encode(expected)
   if (!ordered) {

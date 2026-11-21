@@ -37,6 +37,12 @@ test('the output guard replaces reference text and caps replies at 120 words', (
   assert.equal(guardReply('word '.repeat(140), []).split(' ').length, 120)
 })
 
+test('SQL coaching blocks an unformatted complete query and permits a plain-language hint', () => {
+  const query = 'SELECT sku, name\nFROM products\nWHERE price < 50\nORDER BY sku'
+  assert.equal(guardReply(query, [], true), guardReply('', []))
+  assert.equal(guardReply('Which columns identify an inventory row?', [], true), 'Which columns identify an inventory row?')
+})
+
 function captureResponse() {
   return {
     statusCode: 200, headers: {}, chunks: [], body: null, ended: false,

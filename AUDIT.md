@@ -25,3 +25,10 @@
 - Added a multiline tutor composer. Shift+Enter inserts a line break and Enter sends. Added Clear chat for the current exercise, including while a reply is pending.
 - In an isolated browser preview, verified that a multiline message reached the live tutor, clearing persisted after reload, hint usage and the unsent draft were preserved when clearing, and a pending reply was canceled in the chat.
 - All eight tests and the production build passed. The existing Monaco bundle size warning remains.
+
+## November 20, 2026 · Phase 2A
+
+- Added the Review Queue, 12 SQLite query exercises, six database concept questions, and timed interviews with saved Gemini rubrics. Dexie version 2 adds the queue and interview stores and backfills eligible reviews from Phase 1 records.
+- Reviewed items become due on local calendar days. Three failures before a first solve enqueue the exercise on the third failure. A track interview uses one exercise, and a mock uses one unsolved easy and one unsolved medium DSA exercise.
+- Browser-checked SQL preview and submission, a live hint, the query timeout, concept grading, review enrollment and advancement, the due badge, mock submission with live scores, saved history, and expiry with an accelerated QA timer. Fixed a Vite reload on the first SQL run.
+- The build and 14 automated tests passed, including the Phase 1 migration, review scheduling, and every SQL reference on both retail datasets. The existing Monaco bundle size warning remains. Behavioral practice and Judge0 remain outside Phase 2A.

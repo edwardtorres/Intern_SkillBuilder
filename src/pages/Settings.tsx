@@ -42,9 +42,9 @@ export function SettingsPage() {
       <h1>Settings<span>.</span></h1>
       <div className="glass-card settings">
         <label><span>Default language</span><select value={settings.language} onChange={(event) => void change({ language: event.target.value as Language })}><option value="javascript">JavaScript</option><option value="python">Python</option></select></label>
-        <label><span>Interview timer <small>For the upcoming Interview Mode</small></span><select value={settings.timer} onChange={(event) => void change({ timer: event.target.value === '45' ? 45 : 30 })}><option value={30}>30 minutes</option><option value={45}>45 minutes</option></select></label>
+        <label><span>Default interview timer</span><select value={settings.timer} onChange={(event) => void change({ timer: event.target.value === '45' ? 45 : 30 })}><option value={30}>30 minutes</option><option value={45}>45 minutes</option></select></label>
         <div className="settings-reset">
-          <div><strong>Reset progress</strong><p>Clear your attempts, mastery, drafts, and chats from this browser.</p></div>
+          <div><strong>Reset progress</strong><p>Clear your practice progress, drafts, chats, review queue, and interviews from this browser.</p></div>
           {confirming
             ? <div className="button-row"><button className="secondary-button" onClick={() => setConfirming(false)} disabled={busy}>Cancel</button><button className="primary-button" onClick={() => void reset()} disabled={busy}>Clear history</button></div>
             : <button className="secondary-button" onClick={() => setConfirming(true)}>Reset progress</button>}
@@ -56,8 +56,6 @@ export function SettingsPage() {
 }
 
 const previews = {
-  review: ['Review Queue', 'Revisit challenging problems after 1, 3, and 7 days.'],
-  interview: ['Interview Mode', 'Practice with a 30- or 45-minute timer, think-aloud notes, and a post-interview rubric.'],
   stats: ['Stats', 'See your time spent, attempts, and mastery across practice sessions.'],
 } as const
 

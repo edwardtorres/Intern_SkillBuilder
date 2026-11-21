@@ -4,6 +4,7 @@ import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
 import { referenceQueries } from '../content/private/sql.ts'
 import { sqlChecks } from './sql.ts'
+import { reviewInterview } from './interview.ts'
 import { respondToTutor } from './tutor.ts'
 import { readTutorConfig } from './tutor-config.ts'
 
@@ -27,6 +28,7 @@ app.get('/api/health', async (_req, res) => {
   const config = await readTutorConfig().catch(() => null)
   res.json({ ok: true, tutor: Boolean(config?.apiKey) })
 })
+app.post('/api/interviews/review', reviewInterview)
 
 app.get('/api/problems/:id/hidden', (req, res) => {
   const data = Object.hasOwn(codingGrading, req.params.id) ? codingGrading[req.params.id] : undefined

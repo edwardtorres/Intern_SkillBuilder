@@ -11,6 +11,9 @@ import { ReviewPage } from './pages/Review'
 import './styles.css'
 
 const WorkspacePage = lazy(() => import('./pages/Workspace').then((module) => ({ default: module.WorkspacePage })))
+const InterviewPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewPage })))
+const InterviewSessionPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewSessionPage })))
+const loading = <main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -20,13 +23,14 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Dashboard />} />
           <Route path="track/:trackId" element={<TrackPage />} />
           <Route path="problem/:problemId" element={
-            <Suspense fallback={<main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>}>
+            <Suspense fallback={loading}>
               <WorkspacePage />
             </Suspense>
           } />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="review" element={<ReviewPage />} />
-          <Route path="interview" element={<UpcomingPage page="interview" />} />
+          <Route path="interview" element={<Suspense fallback={loading}><InterviewPage /></Suspense>} />
+          <Route path="interview/:sessionId" element={<Suspense fallback={loading}><InterviewSessionPage /></Suspense>} />
           <Route path="stats" element={<UpcomingPage page="stats" />} />
           <Route path="*" element={<MissingPage />} />
         </Route>

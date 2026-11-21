@@ -22,7 +22,6 @@ export interface InterviewExercise {
   result?: RunResult
   choiceResult?: ChoiceResult
   graded?: boolean
-  gradingError?: string
 }
 
 export interface InterviewSession {

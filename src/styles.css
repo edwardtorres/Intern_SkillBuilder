@@ -67,6 +67,30 @@ a { color: inherit; }
 .accent-dot { background: var(--coral); box-shadow: 0 0 13px #ffad9977; }
 .count-badge { display: inline-grid; place-items: center; min-width: 1.6rem; min-height: 1.55rem; padding-inline: .3rem; border: 1px solid var(--line); border-radius: 2rem; color: #edf6fb; background: #20415b; font: 600 .72rem var(--mono); vertical-align: middle; }
 .review-list { margin-top: 24px; }
+.interview-setup { max-width: 830px; margin-top: 20px; padding: 19px; }
+.interview-setup h2 { font-size: 1.35rem; font-weight: 655; margin-bottom: 8px; }
+.interview-setup form { display: flex; align-items: end; flex-wrap: wrap; gap: 13px; margin-top: 13px; }
+.interview-setup label { display: grid; gap: 5px; font-weight: 600; flex: 1 1 180px; }
+.interview-setup select { min-height: 37px; border: 1px solid var(--line); border-radius: 8px; background: #132f45; padding-inline: 8px; }
+.interview-history-row { grid-template-columns: 21px minmax(0, 1fr) minmax(78px, max-content) 22px; }
+.interview-history-row > span:nth-child(3) { color: var(--muted); font-size: .84rem; }
+.interview-session { padding-top: 13px; }
+.interview-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 7px 15px; align-items: center; justify-content: space-between; padding: 9px 13px; background: #0b2538f7; border: 1px solid var(--line); border-radius: 10px; }
+.interview-bar > div { display: flex; align-items: center; gap: 7px 13px; flex-wrap: wrap; }
+.interview-bar h1 { font-weight: 650; font-size: 1.13rem; }
+.interview-bar p { flex-basis: 100%; color: var(--coral); font-size: .9rem; }
+.interview-clock { display: inline-flex; align-items: center; gap: 6px; font: 600 .91rem var(--mono); }
+.interview-navigation { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.interview-navigation [aria-pressed="true"] { border-color: #d7e8f3; background: #244761; }
+.interview-rubric { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin-block: 8px 14px; }
+.interview-rubric > div { padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.interview-rubric dd { font: 650 1.15rem var(--mono); margin-top: 5px; }
+.interview-exercises li + li { margin-top: 12px; }
+.interview-saved-notes { white-space: pre-wrap; }
+.interview-setup details { margin-top: 4px; }
+.interview-setup summary { cursor: pointer; }
+.interview-setup h3 { font-weight: 650; margin-top: 12px; }
+.interview-improvements { margin: 5px 0 0 20px; list-style: disc; }
 
 .dashboard-hero { padding-top: clamp(30px, 4.55vh, 65px); padding-bottom: 37px; }
 .hero-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(246px, 25.2%); column-gap: 25px; }

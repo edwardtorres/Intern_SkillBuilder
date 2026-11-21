@@ -155,8 +155,9 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
     }
   }
 
+  const Container = interview ? 'section' : 'main'
   return (
-    <section className={'workspace' + (interview ? '' : ' page-gutter')} id={interview ? undefined : 'main'}>
+    <Container className={'workspace' + (interview ? '' : ' page-gutter')} id={interview ? undefined : 'main'}>
       {!interview && <div className="workspace-crumb">
         {review === undefined ? <BackLink to={'/track/' + track.id}>{track.title}</BackLink> : <BackLink to="/review">Review Queue</BackLink>}
         <span>{problem.title}</span>
@@ -227,6 +228,6 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
         </section> : <Tutor problem={problem} work={hasEditor ? code : 'options' in problem ? problem.options[selection ?? -1] ?? '' : ''}
           language={hasEditor ? editorLanguage : undefined} resultSummary={workSummary(result, answerResult)} progress={progress} celebrating={celebrating} reviewRound={review} />}
       </div>
-    </section>
+    </Container>
   )
 }

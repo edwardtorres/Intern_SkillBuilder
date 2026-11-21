@@ -1,4 +1,4 @@
-import type { ChoiceResult, Language, RunResult, TrackId } from './types.ts'
+import type { ChoiceResult, CodingLanguage, RunResult, TrackId } from './types.ts'
 
 export const rubric = {
   problemSolving: 'Problem solving',
@@ -15,7 +15,7 @@ export interface InterviewFeedback {
 
 export interface InterviewExercise {
   problemId: string
-  language: Language
+  language: CodingLanguage
   work: string
   notes: string
   selection?: number

@@ -1,6 +1,9 @@
 import express from 'express'
 import { problems } from '../content/index.ts'
 import { codingGrading } from '../content/private/coding.ts'
+import { nativeReferences } from '../content/private/native.ts'
+import { isNativeLanguage } from '../content/native.ts'
+import { judge0Health, runNative } from './judge0.ts'
 import { choiceGrading } from '../content/private/questions.ts'
 import { referenceQueries } from '../content/private/sql.ts'
 import { sqlChecks } from './sql.ts'
@@ -29,6 +32,21 @@ app.get('/api/health', async (_req, res) => {
   const config = await readTutorConfig().catch(() => null)
   res.json({ ok: true, tutor: Boolean(config?.apiKey) })
 })
+app.get('/api/judge0/health', async (_req, res) => { res.json(await judge0Health()) })
+
+app.post('/api/problems/:id/judge', async (req, res) => {
+  const problem = catalog.get(req.params.id)
+  if (problem?.type !== 'code') return res.sendStatus(404)
+  const { language, code, action } = req.body ?? {}
+  if (!isNativeLanguage(language) || !problem.native?.[language] ||
+    typeof code !== 'string' || !code.trim() || code.length > 18_000 || (action !== 'run' && action !== 'submit')) {
+    return res.status(400).json({ message: 'Select a supported language and enter between 1 and 18,000 characters of code.' })
+  }
+  const controller = new AbortController()
+  res.once('close', () => controller.abort())
+  const result = await runNative(problem, language, code, action, AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]))
+  if (!controller.signal.aborted) res.json(result)
+})
 app.post('/api/interviews/review', reviewInterview)
 app.post('/api/problems/:id/behavioral-feedback', async (req, res) => {
   const problem = catalog.get(req.params.id)
@@ -54,8 +72,12 @@ app.post('/api/problems/:id/reference', (req, res) => {
   if (!Number.isInteger(req.body?.failures) || req.body.failures < 3) {
     return res.status(403).json({ message: 'The reference unlocks after three failed submissions.' })
   }
-  const language = req.body.language === 'python' ? 'python' : 'javascript'
-  res.json({ code: problem.type === 'sql' ? referenceQueries[problem.id] : codingGrading[problem.id].reference[language] })
+  const language = req.body.language
+  const code = problem.type === 'sql' ? referenceQueries[problem.id]
+    : isNativeLanguage(language) ? nativeReferences[language][problem.id]
+    : codingGrading[problem.id]?.reference[language === 'python' ? 'python' : 'javascript']
+  if (!code) return res.sendStatus(404)
+  res.json({ code })
 })
 
 app.post('/api/problems/:id/answer', (req, res) => {

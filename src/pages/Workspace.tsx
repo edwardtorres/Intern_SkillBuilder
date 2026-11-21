@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Braces, Check, ChevronDown, CircleHelp, Play, Send } from 'lucide-react'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { problems, tracks } from '../../content'
-import type { ChoiceResult, EditorLanguage, Language, Problem, RunResult } from '../../content/types'
+import { isNativeLanguage, nativeLanguageNames, starterFor } from '../../content/native'
+import type { ChoiceResult, CodingLanguage, EditorLanguage, Problem, RunResult } from '../../content/types'
 import type { InterviewExercise } from '../../content/interview'
 import { apiRequest, errorMessage } from '../api'
 import { blankProgress, db, defaultSettings, recordAttempt, updateProgress } from '../db'
@@ -14,10 +15,12 @@ import type { TaskTab } from '../components/Task'
 import { gradeWork, workSummary } from '../grade-work'
 import { BackLink, MissingPage } from './Tracks'
 import { BehavioralWorkspace } from './Behavioral'
+import { useJudge0Health } from '../use-judge0-health'
 
 const Editor = lazy(() => import('../components/CodeEditor'))
-const labels = { javascript: 'JavaScript', python: 'Python' }
-const extensions = { javascript: 'js', python: 'py' }
+const labels = { javascript: 'JavaScript', python: 'Python', ...nativeLanguageNames }
+const extensions = { javascript: 'js', python: 'py', java: 'java', cpp: 'cpp' }
+const languages = Object.keys(labels) as CodingLanguage[]
 
 export function WorkspacePage() {
   const { problemId } = useParams()
@@ -34,7 +37,7 @@ export function WorkspacePage() {
 
 interface WorkspaceProps {
   problem: Problem
-  defaultLanguage: Language
+  defaultLanguage: CodingLanguage
   reviewRound?: number
   interview?: { exercise: InterviewExercise; save(change: Partial<InterviewExercise>): Promise<void> }
 }
@@ -43,7 +46,10 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
   const isCoding = problem.type === 'code'
   const isSql = problem.type === 'sql'
   const hasEditor = isCoding || isSql
-  const [language, setLanguage] = useState(interview?.exercise.language ?? defaultLanguage)
+  const [language, setLanguage] = useState<CodingLanguage>(() =>
+    (isCoding && problem.nativeOnly) || interview?.exercise.language || defaultLanguage)
+  const availability = useJudge0Health(isCoding)
+  const offline = isCoding && isNativeLanguage(language) && !availability[language]
   const editorLanguage: EditorLanguage = isSql ? 'sql' : language
   const [review] = useState(reviewRound)
   const [drafts, setDrafts] = useState<Partial<Record<EditorLanguage, string>>>(
@@ -66,11 +72,12 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
   const sessionStart = useRef(Date.now())
   const draftVersion = useRef(0)
   const draftKey = problem.id + ':' + editorLanguage + (review === undefined ? '' : ':review:' + review)
-  const savedDraft = useLiveQuery(async () => interview ? null : await db.drafts.get(draftKey) ?? null, [draftKey, Boolean(interview)])
+  const savedDraft = useLiveQuery(async () => ({ key: draftKey, record: interview ? undefined : await db.drafts.get(draftKey) }), [draftKey, Boolean(interview)])
+  const draftLoaded = Boolean(interview || savedDraft?.key === draftKey)
   const progress = useLiveQuery(() => db.progress.get(problem.id), [problem.id]) ?? blankProgress(problem.id)
   const lastAttempt = useLiveQuery(() => interview || review !== undefined ? undefined : db.attempts.where('problemId').equals(problem.id).last(), [problem.id, Boolean(interview), review])
-  const starter = isCoding ? problem.starter[language] : isSql ? problem.starter : ''
-  const code = drafts[editorLanguage] ?? savedDraft?.code ?? starter
+  const starter = isCoding ? starterFor(problem, language) : isSql ? problem.starter : ''
+  const code = drafts[editorLanguage] ?? (draftLoaded ? savedDraft?.record?.code : undefined) ?? starter
   const track = tracks.find(({ id }) => id === problem.track)!
   const result = latest ?? (interview?.exercise.language === language ? interview.exercise.result : undefined) ?? (lastAttempt?.language === editorLanguage ? lastAttempt?.result : undefined)
   const answerResult = choice ?? lastAttempt?.choiceResult
@@ -100,7 +107,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
   }
 
   async function check(action: Attempt['action']) {
-    if (request.current || (hasEditor && !interview && savedDraft === undefined) || (!hasEditor && selection === undefined)) return
+    if (request.current || offline || (hasEditor && !draftLoaded) || (!hasEditor && selection === undefined)) return
     const controller = new AbortController()
     request.current = controller
     setMessage('')
@@ -175,19 +182,20 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
             {isCoding && <label className="language-picker">
               <span className="sr-only">Programming language</span>
               <select value={language} disabled={Boolean(busy) || referenceBusy} onChange={(event) => {
-                const nextLanguage = event.target.value as Language
+                const nextLanguage = event.target.value as CodingLanguage
                 setLanguage(nextLanguage)
                 setReference('')
                 setLatest(undefined)
                 if (interview) {
-                  const work = drafts[nextLanguage] ?? problem.starter[nextLanguage]
+                  const work = drafts[nextLanguage] ?? starterFor(problem, nextLanguage)
                   setDrafts((current) => ({ ...current, [nextLanguage]: work }))
                   void saveWork({ language: nextLanguage, work, result: undefined })
                 }
               }}>
-                {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                <option disabled>Java · Coming soon</option>
-                <option disabled>C++ · Coming soon</option>
+                {languages.filter((value) => problem.nativeOnly ? value === problem.nativeOnly : !isNativeLanguage(value) || problem.native?.[value]).map((value) => {
+                  const disabled = isNativeLanguage(value) && !availability[value]
+                  return <option key={value} value={value} disabled={disabled}>{labels[value]}{disabled ? ' · Coming soon' : ''}</option>
+                })}
               </select>
               <ChevronDown size={15} aria-hidden="true" />
             </label>}
@@ -195,7 +203,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
           {hasEditor ? <>
             <div className="editor-file"><span>{isCoding ? problem.entry + '.' + extensions[language] : 'query.sql'}</span><span>{saved ? <><Check size={13} /> Saved locally</> : 'Saving…'}</span></div>
             <div className="editor-body">
-              {!interview && savedDraft === undefined && drafts[editorLanguage] === undefined
+              {!draftLoaded && drafts[editorLanguage] === undefined
                 ? <p className="editor-loading">Loading draft…</p>
                 : <Suspense fallback={<p className="editor-loading">Loading editor…</p>}>
                   <Editor key={editorLanguage} language={editorLanguage} value={code} onChange={edit} />
@@ -217,10 +225,10 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
             </fieldset>
           </div>}
           <div className="editor-actions">
-            <span>{isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : problem.type === 'behavioral' ? 'Write your response in your own words.' : 'Choose one answer.'}</span>
+            <span>{offline ? 'Coming soon · Judge0 is offline.' : isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : problem.type === 'behavioral' ? 'Write your response in your own words.' : 'Choose one answer.'}</span>
             <div className="button-row">
-              {hasEditor && <button className="secondary-button" disabled={Boolean(busy) || (!interview && savedDraft === undefined)} onClick={() => void check('run')}><Play size={15} />{busy === 'run' ? 'Running…' : 'Run'}</button>}
-              {!interview && <button className="primary-button" disabled={Boolean(busy) || (hasEditor ? savedDraft === undefined : selection === undefined)} onClick={() => void check('submit')}><Send size={15} />{busy === 'submit' ? 'Checking…' : 'Submit'}</button>}
+              {hasEditor && <button className="secondary-button" disabled={Boolean(busy) || !draftLoaded || offline} onClick={() => void check('run')}><Play size={15} />{busy === 'run' ? 'Running…' : 'Run'}</button>}
+              {!interview && <button className="primary-button" disabled={Boolean(busy) || (hasEditor ? !draftLoaded || offline : selection === undefined)} onClick={() => void check('submit')}><Send size={15} />{busy === 'submit' ? 'Checking…' : 'Submit'}</button>}
             </div>
           </div>
         </section>

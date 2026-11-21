@@ -1,11 +1,13 @@
 export type TrackId = 'dsa' | 'oop' | 'sql' | 'git' | 'systems' | 'web' | 'behavioral'
 export type Difficulty = 'Easy' | 'Medium'
 export type Language = 'javascript' | 'python'
-export type EditorLanguage = Language | 'sql'
+export type NativeLanguage = 'java' | 'cpp'
+export type CodingLanguage = Language | NativeLanguage
+export type EditorLanguage = CodingLanguage | 'sql'
 export type HintLevel = 0 | 1 | 2 | 3
 export type RevealedHint = Exclude<HintLevel, 0>
 
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
 export interface TestCase {
   args: Json[]
@@ -26,6 +28,8 @@ export interface CodingProblem extends ProblemBase {
   entry: string
   starter: Record<Language, string>
   signature: Record<Language, string>
+  native?: Partial<Record<NativeLanguage, { starter: string; signature: string }>>
+  nativeOnly?: NativeLanguage
   visible: TestCase[]
   constraints: string[]
   hints: [string, string, string]

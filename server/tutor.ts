@@ -3,6 +3,8 @@ import { ApiError, FinishReason, GoogleGenAI, ThinkingLevel } from '@google/gena
 import type { GenerateContentParameters } from '@google/genai'
 import type { Request, Response } from 'express'
 import { codingGrading } from '../content/private/coding.ts'
+import { nativeReferences } from '../content/private/native.ts'
+import { isNativeLanguage, nativeLanguageNames } from '../content/native.ts'
 import { choiceGrading } from '../content/private/questions.ts'
 import { referenceQueries } from '../content/private/sql.ts'
 import type { Problem } from '../content/types.ts'
@@ -28,6 +30,7 @@ export function guardReply(raw: string, protectedText: string[], sql = false): s
     .replace(/`+[^`\n]+`+/g, '')
   if (/(?:\bdef\s+\w+\s*\(|\bfunction\s*\w*\s*\(|\b(?:const|let|var)\s+\w+\s*=|=>|\b(?:the correct (?:choice|answer) is)\b)/i.test(prose)) return fallback
   if (/^\s*(?:return\b.*[;()[\]{}]|import\s+\S+|\w+\s*=\s*\S+)/im.test(prose)) return fallback
+  if (/^\s*(?:#include\b|(?:public\s+|private\s+|static\s+|virtual\s+)*(?:int|bool|boolean|void|String|string|class|interface|struct|vector)\s*[<*\[]?[^.!?\n]*[{;])/m.test(prose)) return fallback
   if (sql && /^\s*(?:SELECT|WITH)\b[\s\S]*?\b(?:FROM|AS)\b/im.test(prose)) return fallback
   const normalized = normalize(prose)
   const words = new Set(prose.toLowerCase().match(/[a-z0-9]+/g))
@@ -39,9 +42,18 @@ export function guardReply(raw: string, protectedText: string[], sql = false): s
   return result || fallback
 }
 
+export function tutorLanguage(problem: Problem, language: unknown) {
+  if (problem.type === 'sql') return 'SQLite'
+  if (problem.type !== 'code') return undefined
+  return isNativeLanguage(language) ? nativeLanguageNames[language] : language === 'python' ? 'Python' : 'JavaScript'
+}
+
 function references(problem: Problem): string[] {
   if (problem.type === 'sql') return [referenceQueries[problem.id]]
-  if (problem.type === 'code') return Object.values(codingGrading[problem.id].reference)
+  if (problem.type === 'code') return [
+    ...Object.values(codingGrading[problem.id]?.reference ?? {}),
+    nativeReferences.java[problem.id], nativeReferences.cpp[problem.id],
+  ].filter(Boolean)
   return []
 }
 
@@ -74,7 +86,7 @@ function makeRequestContext(problem: Problem, body: Request['body']) {
     protectedText: protectedTutorText(problem),
     context: {
       exercise: { title: problem.title, prompt: problem.prompt },
-      language: problem.type === 'sql' ? 'SQLite' : body?.language === 'python' ? 'Python' : 'JavaScript',
+      language: tutorLanguage(problem, body?.language),
       work: redact(body?.work, 12000),
       results: redact(body?.results, 1800),
       hintLevel,

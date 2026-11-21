@@ -4,6 +4,8 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import 'monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js'
 import 'monaco-editor/esm/vs/basic-languages/python/python.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/java/java.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/cpp/cpp.contribution.js'
 import 'monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import type { EditorLanguage } from '../../content/types'
@@ -36,7 +38,7 @@ export default function CodeEditor({ language, value, onChange }: { language: Ed
     options={{
       ariaLabel: 'Code editor', automaticLayout: true, fontFamily: 'JetBrains Mono Variable, monospace',
       fontSize: 14, lineHeight: 25, minimap: { enabled: false }, scrollBeyondLastLine: false,
-      tabSize: language === 'python' ? 4 : 2, padding: { top: 16 }, wordWrap: 'on',
+      tabSize: ['python', 'java', 'cpp'].includes(language) ? 4 : 2, padding: { top: 16 }, wordWrap: 'on',
       overviewRulerLanes: 0, renderLineHighlight: 'line',
     }}
   />

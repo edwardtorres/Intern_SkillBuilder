@@ -9,12 +9,16 @@ export interface TutorConfig {
   model: string
 }
 
-export async function readTutorConfig(file = configFile): Promise<TutorConfig> {
+export async function readServerSettings(file = configFile) {
   const content = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return ''
     throw error
   })
-  const settings = parseEnv(content)
+  return parseEnv(content)
+}
+
+export async function readTutorConfig(file = configFile): Promise<TutorConfig> {
+  const settings = await readServerSettings(file)
   return {
     apiKey: settings.GEMINI_API_KEY?.trim(),
     model: settings.GEMINI_MODEL?.trim() || defaultModel,

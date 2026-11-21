@@ -1,12 +1,14 @@
-import type { ChoiceResult, Language, Problem, SqlCheck, TestCase } from '../content/types'
+import type { ChoiceResult, CodingLanguage, Problem, SqlCheck, TestCase } from '../content/types'
+import { isNativeLanguage } from '../content/native'
 import { apiRequest } from './api'
 import type { Attempt } from './db'
 import { runners } from './runner'
+import { judgeRunners } from './runner/judge0'
 import { sqlRunner } from './runner/sql'
 
 interface Work {
   work: string
-  language: Language
+  language: CodingLanguage
   selection?: number
 }
 
@@ -14,6 +16,10 @@ export async function gradeWork(
   problem: Problem, { work, language, selection }: Work, action: Attempt['action'], signal?: AbortSignal,
 ): Promise<Pick<Attempt, 'outcome' | 'language' | 'result' | 'choiceResult'>> {
   if (problem.type === 'code') {
+    if (isNativeLanguage(language)) {
+      const result = await judgeRunners[language].run({ problemId: problem.id, code: work, action }, signal)
+      return { language, result, outcome: outcomeFor(result) }
+    }
     const tests: (TestCase & { hidden?: boolean })[] = [...problem.visible]
     if (action === 'submit') {
       const response = await apiRequest(problem.id, 'hidden', undefined, signal)

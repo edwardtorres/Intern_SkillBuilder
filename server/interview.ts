@@ -3,7 +3,8 @@ import type { Request, Response } from 'express'
 import { problems } from '../content/index.ts'
 import { rubric } from '../content/interview.ts'
 import type { InterviewFeedback } from '../content/interview.ts'
-import { guardReply, protectedTutorText } from './tutor.ts'
+import { guardReply, protectedTutorText, tutorLanguage } from './tutor.ts'
+import { behavioralQuestion } from './behavioral.ts'
 import { readTutorConfig } from './tutor-config.ts'
 
 const scoreKeys = Object.keys(rubric) as (keyof typeof rubric)[]
@@ -34,12 +35,13 @@ export async function reviewInterview(req: Request, res: Response) {
       problem,
       input: {
         title: problem.title, prompt: problem.prompt,
-        language: problem.type === 'sql' ? 'SQLite' : exercise?.language === 'python' ? 'Python' : 'JavaScript',
+        language: tutorLanguage(problem, exercise?.language),
         work: text(exercise?.work, 8000), notes: text(exercise?.notes, 2400), results: text(exercise?.results, 1800),
       },
     }
   }).filter((entry) => entry !== null)
   if (entries.length !== exercises.length) return res.status(400).json({ message: 'An interview exercise could not be found.' })
+  const behavioral = entries.find(({ problem }) => problem.type === 'behavioral')
   const config = await readTutorConfig().catch(() => null)
   if (!config?.apiKey) return res.status(503).json({ message: 'Add your Gemini API key to server/.env, then retry the interview review.' })
   const model = config.model.replace(/^models\//, '')
@@ -56,7 +58,7 @@ export async function reviewInterview(req: Request, res: Response) {
           'For concept questions, evaluate the reasoning behind their choice in place of algorithm design or complexity.',
           'Give a short evidence-based summary and two or three specific improvements.',
           'You may describe an optimal approach in plain English. Do not emit code, SQL, or fenced blocks.',
-          'For behavioral responses, point out gaps and ask follow-up questions without composing, quoting, or rewriting the candidate’s answer.',
+          behavioral ? 'This is a behavioral response. Evaluate specificity, STAR, outcome, and communication. Use only one short second-person follow-up question in each summary and improvements field. Never compose, quote, or rewrite the candidate’s answer.' : '',
           'Do not invent test results, code, or notes. Return only the requested JSON.',
         ].join(' '),
         responseMimeType: 'application/json',
@@ -76,9 +78,12 @@ export async function reviewInterview(req: Request, res: Response) {
     }
     const protectedText = entries.flatMap(({ problem }) => 'options' in problem ? [] : protectedTutorText(problem))
     const sql = entries.some(({ problem }) => problem.type === 'sql')
-    const guard = (text: string) => guardReply(text, protectedText, sql)
+    const guard = (text: string) => behavioral ? behavioralQuestion(text, behavioral.input.work) : guardReply(text, protectedText, sql)
+    const summary = guard(feedback.summary)
+    const improvements = feedback.improvements.map(guard)
+    if (!summary || improvements.some((text) => !text)) throw new Error('Interview feedback did not pass the output guard')
     const scores = Object.fromEntries(scoreKeys.map((key) => [key, feedback.scores![key]]))
-    res.json({ scores, summary: guard(feedback.summary), improvements: feedback.improvements.map(guard) })
+    res.json({ scores, summary, improvements })
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 0
     const message = status === 429 ? 'Gemini reached its limit. Retry the review in a little while.'

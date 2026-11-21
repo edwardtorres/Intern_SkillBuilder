@@ -1,4 +1,5 @@
 import type { CodingProblem, Difficulty, TestCase } from './types.ts'
+import { nativeTemplate } from './native.ts'
 
 function exercise(
   id: string, title: string, difficulty: Difficulty, pattern: string,
@@ -9,6 +10,7 @@ function exercise(
   return {
     id, title, difficulty, pattern, entry, prompt, constraints, visible, hints, signature,
     track: 'dsa', type: 'code',
+    native: { java: nativeTemplate(id, entry, 'java'), cpp: nativeTemplate(id, entry, 'cpp') },
     starter: {
       javascript: signature.javascript + ' {\n  // Write your solution here\n}\n',
       python: signature.python + ':\n    # Write your solution here\n    pass\n',

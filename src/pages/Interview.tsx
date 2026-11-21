@@ -10,6 +10,7 @@ import { workSummary } from '../grade-work'
 import { endInterview, reviewFinishedInterview, saveInterviewExercise, startInterview } from '../interview'
 import { BackLink, MissingPage } from './Tracks'
 import { Workspace } from './Workspace'
+import { useJudge0Health } from '../use-judge0-health'
 
 function trackLabel(track: InterviewSession['track']) {
   return track === 'mock' ? 'Mock interview' : tracks.find(({ id }) => id === track)?.title ?? 'Interview'
@@ -28,6 +29,7 @@ export function InterviewPage() {
   const [duration, setDuration] = useState<InterviewSession['minutes']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const availability = useJudge0Health(track === 'oop')
   const minutes = duration ?? settings?.timer ?? 30
   const active = sessions.find(({ endedAt, deadlineAt }) => !endedAt && deadlineAt > Date.now())
   const activeTracks = tracks.filter(({ id }) => problems.some(({ track }) => track === id))
@@ -37,7 +39,7 @@ export function InterviewPage() {
     setBusy(true)
     setError('')
     try {
-      const id = await startInterview(track, minutes, settings?.language ?? defaultSettings.language)
+      const id = await startInterview(track, minutes, settings?.language ?? defaultSettings.language, availability)
       navigate('/interview/' + id)
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The interview could not start.')

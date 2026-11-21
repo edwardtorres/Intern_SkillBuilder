@@ -1,14 +1,17 @@
 import { problems } from '../content'
+import { starterFor } from '../content/native'
 import type { Language, TrackId } from '../content/types'
 import type { InterviewExercise, InterviewFeedback, InterviewSession } from '../content/interview'
 import { db } from './db'
 import { gradeWork, workSummary } from './grade-work'
+import type { Judge0Availability } from './use-judge0-health'
 
 type Selection = TrackId | 'mock'
 const reviews = new Map<string, Promise<void>>()
 
-export function chooseInterviewProblems(selection: Selection, solved: Set<string>) {
-  const candidates = problems.filter(({ track }) => track === (selection === 'mock' ? 'dsa' : selection))
+export function chooseInterviewProblems(selection: Selection, solved: Set<string>, availability?: Judge0Availability) {
+  const candidates = problems.filter((problem) => problem.track === (selection === 'mock' ? 'dsa' : selection)
+    && (problem.type !== 'code' || !problem.nativeOnly || availability?.[problem.nativeOnly]))
   const unsolved = candidates.filter(({ id }) => !solved.has(id))
   if (selection !== 'mock') return (unsolved.length ? unsolved : candidates).slice(0, 1)
   const easy = unsolved.find(({ difficulty }) => difficulty === 'Easy')
@@ -16,23 +19,26 @@ export function chooseInterviewProblems(selection: Selection, solved: Set<string
   return easy && medium ? [easy, medium] : []
 }
 
-export async function startInterview(track: Selection, minutes: InterviewSession['minutes'], language: Language) {
+export async function startInterview(track: Selection, minutes: InterviewSession['minutes'], language: Language, availability?: Judge0Availability) {
   return db.transaction('rw', db.interviews, db.progress, async () => {
     const now = Date.now()
     const current = (await db.interviews.toArray()).find((item) => !item.endedAt && item.deadlineAt > now)
     if (current) return current.id
     const scores = await db.progress.toArray()
-    const chosen = chooseInterviewProblems(track, new Set(scores.filter(({ solved }) => solved).map(({ problemId }) => problemId)))
+    const chosen = chooseInterviewProblems(track, new Set(scores.filter(({ solved }) => solved).map(({ problemId }) => problemId)), availability)
     if (!chosen.length) throw new Error(track === 'mock'
       ? 'A mock interview needs one unsolved easy and one unsolved medium DSA problem.'
       : 'This track has no interview exercises yet.')
     const id = crypto.randomUUID()
     await db.interviews.add({
       id, track, minutes, startedAt: now, deadlineAt: now + minutes * 60_000,
-      exercises: chosen.map((problem) => ({
-        problemId: problem.id, language, notes: '',
-        work: problem.type === 'sql' ? problem.starter : problem.type === 'code' ? problem.starter[language] : '',
-      })),
+      exercises: chosen.map((problem) => {
+        const editor = problem.type === 'code' && problem.nativeOnly ? problem.nativeOnly : language
+        return {
+          problemId: problem.id, language: editor, notes: '',
+          work: problem.type === 'sql' ? problem.starter : problem.type === 'code' ? starterFor(problem, editor) : '',
+        }
+      }),
     })
     return id
   })

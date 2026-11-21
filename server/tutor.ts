@@ -4,6 +4,7 @@ import type { GenerateContentParameters } from '@google/genai'
 import type { Request, Response } from 'express'
 import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
+import { referenceQueries } from '../content/private/sql.ts'
 import type { Problem } from '../content/types.ts'
 import type { TutorConfig } from './tutor-config.ts'
 
@@ -21,12 +22,13 @@ const fallback = 'Let’s work through one example. What do you expect the resul
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 const boundedText = (value: unknown, limit: number) => typeof value === 'string' ? value.slice(0, limit) : ''
 
-export function guardReply(raw: string, protectedText: string[]): string {
+export function guardReply(raw: string, protectedText: string[], sql = false): string {
   const prose = raw
     .replace(/(`{3,}|~{3,})[\s\S]*?(?:\1|$)/g, '')
     .replace(/`+[^`\n]+`+/g, '')
   if (/(?:\bdef\s+\w+\s*\(|\bfunction\s*\w*\s*\(|\b(?:const|let|var)\s+\w+\s*=|=>|\b(?:the correct (?:choice|answer) is)\b)/i.test(prose)) return fallback
   if (/^\s*(?:return\b.*[;()[\]{}]|import\s+\S+|\w+\s*=\s*\S+)/im.test(prose)) return fallback
+  if (sql && /^\s*(?:SELECT|WITH)\b[\s\S]*?\b(?:FROM|AS)\b/im.test(prose)) return fallback
   const normalized = normalize(prose)
   const words = new Set(prose.toLowerCase().match(/[a-z0-9]+/g))
   if (protectedText.some((text) => {
@@ -37,18 +39,31 @@ export function guardReply(raw: string, protectedText: string[]): string {
   return result || fallback
 }
 
-function makeRequestContext(problem: Problem, body: Request['body']) {
-  const reference = codingGrading[problem.id]?.reference
-  const sources = reference ? Object.values(reference) : []
+function references(problem: Problem): string[] {
+  if (problem.type === 'sql') return [referenceQueries[problem.id]]
+  if (problem.type === 'code') return Object.values(codingGrading[problem.id].reference)
+  return []
+}
+
+export function protectedTutorText(problem: Problem): string[] {
+  const sources = references(problem)
   const fragments = sources.flatMap((source) => source.split('\n'))
     .filter((line) => normalize(line).length >= 16 && !/^\s*(function|def)\b/.test(line))
-  const answer = problem.type !== 'code' ? problem.options[choiceGrading[problem.id][0]] : ''
+  const answer = 'options' in problem ? problem.options[choiceGrading[problem.id][0]] : ''
   const protectedText = [...sources, ...fragments]
   if (answer) protectedText.push(answer)
-  const fullReferences = sources.map(normalize)
+  return protectedText
+}
+
+export function redactReference(problem: Problem, value: unknown, limit: number) {
+  const text = boundedText(value, limit)
+  const normalized = normalize(text)
+  return references(problem).some((source) => normalized.includes(normalize(source))) ? '[reference text removed]' : text
+}
+
+function makeRequestContext(problem: Problem, body: Request['body']) {
   const redact = (value: unknown, limit: number) => {
-    const text = boundedText(value, limit)
-    return fullReferences.some((source) => normalize(text).includes(source)) ? '[reference text removed]' : text
+    return redactReference(problem, value, limit)
   }
   const history = Array.isArray(body?.history) ? body.history.slice(-8).map((turn: { role?: unknown; text?: unknown } | null) => ({
     role: turn?.role === 'assistant' ? 'assistant' : 'learner',
@@ -56,10 +71,10 @@ function makeRequestContext(problem: Problem, body: Request['body']) {
   })) : []
   const hintLevel = [1, 2, 3].includes(body?.hintLevel) ? body.hintLevel : 0
   return {
-    protectedText,
+    protectedText: protectedTutorText(problem),
     context: {
       exercise: { title: problem.title, prompt: problem.prompt },
-      language: body?.language === 'python' ? 'Python' : 'JavaScript',
+      language: problem.type === 'sql' ? 'SQLite' : body?.language === 'python' ? 'Python' : 'JavaScript',
       work: redact(body?.work, 12000),
       results: redact(body?.results, 1800),
       hintLevel,
@@ -120,7 +135,7 @@ export async function respondToTutor(req: Request, res: Response, problem: Probl
       res.status(502).json({ message })
       return
     }
-    const reply = guardReply(raw, protectedText)
+    const reply = guardReply(raw, protectedText, problem.type === 'sql')
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
     for (const chunk of reply.match(/.{1,64}(?:\s|$)|\S+/g) || [reply]) {
       res.write('data: ' + JSON.stringify(chunk) + '\n\n')

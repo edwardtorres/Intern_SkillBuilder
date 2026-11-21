@@ -7,6 +7,7 @@ import { Shell } from './components/Shell'
 import { Dashboard } from './pages/Dashboard'
 import { MissingPage, TrackPage } from './pages/Tracks'
 import { SettingsPage, UpcomingPage } from './pages/Settings'
+import { ReviewPage } from './pages/Review'
 import './styles.css'
 
 const WorkspacePage = lazy(() => import('./pages/Workspace').then((module) => ({ default: module.WorkspacePage })))
@@ -24,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
             </Suspense>
           } />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="review" element={<UpcomingPage page="review" />} />
+          <Route path="review" element={<ReviewPage />} />
           <Route path="interview" element={<UpcomingPage page="interview" />} />
           <Route path="stats" element={<UpcomingPage page="stats" />} />
           <Route path="*" element={<MissingPage />} />

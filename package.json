@@ -2,7 +2,9 @@
   "name": "intern-prep",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "postinstall": "node scripts/prepare-python.mjs",
     "dev": "concurrently -k -n ui,api \"vite\" \"npm run api\"",
@@ -26,7 +28,8 @@
     "react": "^19",
     "react-dom": "^19",
     "react-markdown": "^10",
-    "react-router-dom": "^7"
+    "react-router-dom": "^7",
+    "sql.js": "^1.17.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
@@ -34,8 +37,10 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/sql.js": "^1.16.0",
     "@vitejs/plugin-react": "^5",
     "concurrently": "^9",
+    "fake-indexeddb": "^6.2.8",
     "tailwindcss": "^4",
     "typescript": "~5.9.3",
     "vite": "^7"

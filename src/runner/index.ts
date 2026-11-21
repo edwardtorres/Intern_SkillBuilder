@@ -11,8 +11,8 @@ interface RunRequest {
   tests: RunnerCase[]
 }
 
-export interface Runner {
-  run(request: RunRequest, signal?: AbortSignal): Promise<RunResult>
+export interface Runner<Request = RunRequest> {
+  run(request: Request, signal?: AbortSignal): Promise<RunResult>
 }
 
 function workerRunner(language: Language): Runner {

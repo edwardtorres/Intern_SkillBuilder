@@ -4,8 +4,9 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api'
 import 'monaco-editor/esm/vs/editor/editor.all.js'
 import 'monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js'
 import 'monaco-editor/esm/vs/basic-languages/python/python.contribution.js'
+import 'monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
-import type { Language } from '../../content/types'
+import type { EditorLanguage } from '../../content/types'
 
 Object.assign(globalThis, { MonacoEnvironment: { getWorker: () => new EditorWorker() } })
 loader.config({ monaco })
@@ -25,7 +26,7 @@ const mount: OnMount = (_editor, monaco) => {
   monaco.editor.setTheme('intern-prep')
 }
 
-export default function CodeEditor({ language, value, onChange }: { language: Language; value: string; onChange: (value: string) => void }) {
+export default function CodeEditor({ language, value, onChange }: { language: EditorLanguage; value: string; onChange: (value: string) => void }) {
   return <Editor
     language={language}
     value={value}

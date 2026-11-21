@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowDownRight, ArrowRight, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../db'
+import { useReviewTime } from '../pages/Review'
 
 const links = [
   ['/', 'Tracks'], ['/review', 'Review Queue'], ['/interview', 'Interview Mode'], ['/stats', 'Stats'], ['/settings', 'Settings'],
@@ -15,6 +18,8 @@ export function Shell() {
   const location = useLocation()
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const now = useReviewTime()
+  const due = useLiveQuery(() => db.review.where('dueAt').belowOrEqual(now).count(), [now], 0)
   useEffect(() => { setOpen(false) }, [location.pathname])
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -32,7 +37,7 @@ export function Shell() {
           </Link>
           <nav className="desktop-nav" aria-label="Primary">
             <NavLink end to="/">Tracks</NavLink>
-            <NavLink to="/review">Review Queue</NavLink>
+            <NavLink to="/review">Review Queue <span className="count-badge" aria-label={due + ' due'}>{due}</span></NavLink>
             <NavLink to="/interview">Interview Mode</NavLink>
           </nav>
           <div className="menu-anchor" ref={menu} onBlur={(event) => {
@@ -44,7 +49,9 @@ export function Shell() {
               <span>Menu</span>{open ? <X size={17} /> : <Menu size={19} />}
             </button>
             {open && <nav id="navigation-menu" className="menu-popover" aria-label="All pages">
-              {links.map(([path, label]) => <NavLink end key={path} to={path} onClick={() => setOpen(false)}>{label}<span className="status-dot" /></NavLink>)}
+              {links.map(([path, label]) => <NavLink end key={path} to={path} onClick={() => setOpen(false)}>{label}
+                {path === '/review' ? <span className="count-badge" aria-label={due + ' due'}>{due}</span> : <span className="status-dot" />}
+              </NavLink>)}
             </nav>}
           </div>
         </div>

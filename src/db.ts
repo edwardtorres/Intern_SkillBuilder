@@ -1,6 +1,9 @@
 import Dexie from 'dexie'
 import type { Table } from 'dexie'
-import type { ChoiceResult, HintLevel, Language, Problem, RunResult } from '../content/types'
+import type { ChoiceResult, EditorLanguage, HintLevel, Language, Problem, RunResult } from '../content/types.ts'
+import type { InterviewSession } from '../content/interview.ts'
+import { nextReview, scheduleReview } from './review.ts'
+import type { ReviewEvent, ReviewItem } from './review.ts'
 
 export interface Progress {
   problemId: string
@@ -17,7 +20,7 @@ export interface Attempt {
   elapsed: number
   action: 'run' | 'submit'
   outcome: 'pass' | 'fail' | 'error'
-  language?: Language
+  language?: EditorLanguage
   result?: RunResult
   choiceResult?: ChoiceResult
 }
@@ -35,21 +38,48 @@ export interface Settings {
   timer: 30 | 45
 }
 
-class PrepDatabase extends Dexie {
+export class PrepDatabase extends Dexie {
   progress!: Table<Progress, string>
   attempts!: Table<Attempt, number>
   chat!: Table<ChatTurn, number>
   drafts!: Table<{ id: string; code: string }, string>
   settings!: Table<Settings, string>
+  review!: Table<ReviewItem, string>
+  interviews!: Table<InterviewSession, string>
 
-  constructor() {
-    super('intern-prep')
+  constructor(name = 'intern-prep') {
+    super(name)
     this.version(1).stores({
       progress: 'problemId',
       attempts: '++id, problemId, at',
       chat: '++id, problemId',
       drafts: 'id',
       settings: 'id',
+    })
+    this.version(2).stores({
+      review: 'problemId, dueAt',
+      interviews: 'id, startedAt',
+    }).upgrade(async (transaction) => {
+      const progress = await transaction.table<Progress>('progress').toArray()
+      const submissions = (await transaction.table<Attempt>('attempts').orderBy('at').toArray())
+        .filter(({ action }) => action === 'submit')
+      const byProblem = new Map<string, Attempt[]>()
+      for (const submission of submissions) {
+        const list = byProblem.get(submission.problemId) ?? []
+        list.push(submission)
+        byProblem.set(submission.problemId, list)
+      }
+      const migratedAt = Date.now()
+      const queued = progress.flatMap((item) => {
+        const attempts = byProblem.get(item.problemId) ?? []
+        const firstPass = attempts.findIndex(({ outcome }) => outcome === 'pass')
+        const beforePass = firstPass === -1 ? attempts : attempts.slice(0, firstPass)
+        const thirdMiss = beforePass.filter(({ outcome }) => outcome === 'fail')[2]
+        if (item.assisted || item.hintLevel >= 2) return [scheduleReview(item.problemId, migratedAt)]
+        if (thirdMiss) return [scheduleReview(item.problemId, thirdMiss.at)]
+        return attempts.length === 0 && item.failures >= 3 ? [scheduleReview(item.problemId, migratedAt)] : []
+      })
+      await transaction.table<ReviewItem>('review').bulkAdd(queued)
     })
   }
 }
@@ -62,10 +92,14 @@ export function blankProgress(problemId: string): Progress {
 }
 
 export async function recordAttempt(attempt: Attempt, coding: boolean) {
-  return db.transaction('rw', db.progress, db.attempts, db.chat, async () => {
+  return db.transaction('rw', db.progress, db.attempts, db.chat, db.review, async () => {
     await db.attempts.add(attempt)
     if (attempt.action !== 'submit') return
     const progress = await db.progress.get(attempt.problemId) ?? blankProgress(attempt.problemId)
+    await applyReviewEvent(attempt.problemId, {
+      type: 'submit', outcome: attempt.outcome,
+      thirdMissBeforeSolve: attempt.outcome === 'fail' && !progress.solved && progress.failures >= 2,
+    }, attempt.at)
     if (attempt.outcome === 'pass' && !progress.solved) {
       progress.solved = true
       if (coding) {
@@ -78,10 +112,21 @@ export async function recordAttempt(attempt: Attempt, coding: boolean) {
   })
 }
 
-export function updateProgress(problemId: string, update: (progress: Progress) => void) {
-  return db.transaction('rw', db.progress, async () => {
+async function applyReviewEvent(problemId: string, event: ReviewEvent, at: number) {
+  const item = await db.review.get(problemId)
+  const updated = nextReview(problemId, item, event, at)
+  if (updated === item) return
+  if (updated) await db.review.put(updated)
+  else await db.review.delete(problemId)
+}
+
+export function updateProgress(problemId: string, update: (progress: Progress) => void, event?: ReviewEvent) {
+  return db.transaction('rw', db.progress, db.review, async () => {
     const progress = await db.progress.get(problemId) ?? blankProgress(problemId)
+    const previousHint = progress.hintLevel
     update(progress)
+    const reviewEvent = event ?? (progress.hintLevel > previousHint ? { type: 'hint', level: progress.hintLevel } as const : undefined)
+    if (reviewEvent) await applyReviewEvent(problemId, reviewEvent, Date.now())
     await db.progress.put(progress)
   })
 }
@@ -112,7 +157,7 @@ export function streak(attempts: Attempt[], now = new Date()) {
 }
 
 export async function resetProgress() {
-  await db.transaction('rw', db.progress, db.attempts, db.chat, db.drafts, async () => {
-    await Promise.all([db.progress.clear(), db.attempts.clear(), db.chat.clear(), db.drafts.clear()])
+  await db.transaction('rw', [db.progress, db.attempts, db.chat, db.drafts, db.review, db.interviews], async () => {
+    await Promise.all([db.progress.clear(), db.attempts.clear(), db.chat.clear(), db.drafts.clear(), db.review.clear(), db.interviews.clear()])
   })
 }

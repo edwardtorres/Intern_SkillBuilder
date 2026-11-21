@@ -2,6 +2,8 @@ import express from 'express'
 import { problems } from '../content/index.ts'
 import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
+import { referenceQueries } from '../content/private/sql.ts'
+import { sqlChecks } from './sql.ts'
 import { respondToTutor } from './tutor.ts'
 import { readTutorConfig } from './tutor-config.ts'
 
@@ -32,20 +34,25 @@ app.get('/api/problems/:id/hidden', (req, res) => {
   res.json({ cases: data.hidden })
 })
 
+app.get('/api/problems/:id/sql-checks', async (req, res) => {
+  if (catalog.get(req.params.id)?.type !== 'sql') return res.sendStatus(404)
+  res.json({ cases: await sqlChecks(req.params.id) })
+})
+
 app.post('/api/problems/:id/reference', (req, res) => {
-  const data = Object.hasOwn(codingGrading, req.params.id) ? codingGrading[req.params.id] : undefined
-  if (!data) return res.sendStatus(404)
+  const problem = catalog.get(req.params.id)
+  if (problem?.type !== 'code' && problem?.type !== 'sql') return res.sendStatus(404)
   // This is a local practice app. IndexedDB owns the learner’s attempt history.
   if (!Number.isInteger(req.body?.failures) || req.body.failures < 3) {
     return res.status(403).json({ message: 'The reference unlocks after three failed submissions.' })
   }
   const language = req.body.language === 'python' ? 'python' : 'javascript'
-  res.json({ code: data.reference[language] })
+  res.json({ code: problem.type === 'sql' ? referenceQueries[problem.id] : codingGrading[problem.id].reference[language] })
 })
 
 app.post('/api/problems/:id/answer', (req, res) => {
   const problem = catalog.get(req.params.id)
-  if (!problem || problem.type === 'code') return res.sendStatus(404)
+  if (!problem || (problem.type !== 'choice' && problem.type !== 'bug')) return res.sendStatus(404)
   const index: unknown = req.body?.choice
   if (typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= problem.options.length) {
     return res.status(400).json({ message: 'Select an answer first.' })

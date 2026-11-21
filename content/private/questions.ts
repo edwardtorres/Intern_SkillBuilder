@@ -1,4 +1,10 @@
 export const choiceGrading: Record<string, [index: number, explanation: string]> = {
+  'db-normalize': [1, 'Keep the address on the store row. Orders can refer to that store, so updates happen in one place.'],
+  'db-index': [3, 'The first column narrows the customer. The second supports returning that customer’s rows in date order.'],
+  'db-primary': [0, 'The pair of store ID and SKU uniquely identifies a row even when either value repeats.'],
+  'db-foreign': [2, 'A foreign key requires a matching store record for each referenced store ID.'],
+  'db-model': [1, 'Relational tables and foreign keys support enforced references and queries that join related records.'],
+  'db-atomicity': [3, 'Atomicity makes the debit and credit one all-or-nothing operation.'],
   'cpp-private': [2, 'A protected member is accessible inside the base and derived classes, while outside callers cannot access it directly.'],
   'cpp-virtual': [0, 'A virtual base method enables dynamic dispatch through a base pointer or reference.'],
   'java-overload': [1, 'Overloads share a name but have different parameter lists.'],

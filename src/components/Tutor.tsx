@@ -5,7 +5,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { apiRequest, errorMessage } from '../api'
 import { db, updateProgress } from '../db'
 import type { Progress } from '../db'
-import type { Language, Problem, RevealedHint } from '../../content/types'
+import type { EditorLanguage, HintLevel, Problem, RevealedHint } from '../../content/types'
 
 type MascotState = 'idle' | 'thinking' | 'celebrating'
 
@@ -25,14 +25,18 @@ function Mascot({ state }: { state: MascotState }) {
 interface TutorProps {
   problem: Problem
   work: string
-  language?: Language
+  language?: EditorLanguage
   progress: Progress
   resultSummary: string
   celebrating: boolean
+  reviewRound?: number
 }
 
-export function Tutor({ problem, work, language, progress, resultSummary, celebrating }: TutorProps) {
-  const turns = useLiveQuery(() => db.chat.where('problemId').equals(problem.id).sortBy('id'), [problem.id], [])
+export function Tutor({ problem, work, language, progress, resultSummary, celebrating, reviewRound }: TutorProps) {
+  const conversation = reviewRound === undefined ? problem.id : problem.id + ':review:' + reviewRound
+  const turns = useLiveQuery(() => db.chat.where('problemId').equals(conversation).sortBy('id'), [conversation], [])
+  const [reviewHint, setReviewHint] = useState<HintLevel>(0)
+  const hintLevel = reviewRound === undefined ? progress.hintLevel : reviewHint
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [hintBusy, setHintBusy] = useState(false)
@@ -47,26 +51,39 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
   }, [turns, partial, pending])
 
   async function hint() {
-    if (clearing || hintBusy || problem.type !== 'code' || progress.hintLevel >= 3) return
+    if (clearing || hintBusy || !('hints' in problem) || hintLevel >= 3) return
     setHintBusy(true)
     setError('')
     try {
-      await db.transaction('rw', db.progress, db.chat, async () => {
+      await db.transaction('rw', db.progress, db.chat, db.review, async () => {
+        if (reviewRound !== undefined) {
+          const level = (reviewHint + 1) as RevealedHint
+          await updateProgress(problem.id, (score) => {
+            if (score.hintLevel < level) score.hintLevel = level
+          }, { type: 'hint', level })
+          await saveHint(level, problem.hints[level - 1])
+          return
+        }
         await updateProgress(problem.id, (score) => {
           if (score.hintLevel < 3) score.hintLevel = (score.hintLevel + 1) as RevealedHint
         })
         const score = await db.progress.get(problem.id)
         if (score?.hintLevel && score.hintLevel > progress.hintLevel) {
           const level = score.hintLevel
-          const label = ['Nudge', 'Pattern', 'Outline'][level - 1]
-          await db.chat.add({ problemId: problem.id, role: 'assistant', text: 'Hint ' + level + ' · ' + label + '\n' + problem.hints[level - 1] })
+          await saveHint(level, problem.hints[level - 1])
         }
       })
+      if (reviewRound !== undefined) setReviewHint((reviewHint + 1) as RevealedHint)
     } catch {
       setError('The browser could not save the hint.')
     } finally {
       setHintBusy(false)
     }
+  }
+
+  function saveHint(level: RevealedHint, text: string) {
+    const label = ['Nudge', 'Pattern', 'Outline'][level - 1]
+    return db.chat.add({ problemId: conversation, role: 'assistant', text: 'Hint ' + level + ' · ' + label + '\n' + text })
   }
 
   async function clearChat() {
@@ -75,7 +92,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     request.current?.abort()
     setError('')
     try {
-      await db.chat.where('problemId').equals(problem.id).delete()
+      await db.chat.where('problemId').equals(conversation).delete()
     } catch {
       setError('The browser could not clear this conversation.')
     } finally {
@@ -95,13 +112,13 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     let answer = ''
     try {
       const { history, questionId } = await db.transaction('rw', db.chat, async () => {
-        const history = await db.chat.where('problemId').equals(problem.id).reverse().limit(8).toArray()
-        const questionId = await db.chat.add({ problemId: problem.id, role: 'learner', text: question })
+        const history = await db.chat.where('problemId').equals(conversation).reverse().limit(8).toArray()
+        const questionId = await db.chat.add({ problemId: conversation, role: 'learner', text: question })
         return { history: history.reverse(), questionId }
       })
       controller.signal.throwIfAborted()
       const response = await apiRequest(problem.id, 'tutor', {
-        question, work, language, hintLevel: progress.hintLevel, passed: progress.solved,
+        question, work, language, hintLevel, passed: progress.solved,
         results: resultSummary, history,
       }, controller.signal)
       const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
@@ -123,7 +140,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
       await db.transaction('rw', db.chat, async () => {
         const savedQuestion = await db.chat.get(questionId)
         if (!controller.signal.aborted && savedQuestion) {
-          await db.chat.add({ problemId: problem.id, role: 'assistant', text: answer })
+          await db.chat.add({ problemId: conversation, role: 'assistant', text: answer })
         }
       })
     } catch (problem) {
@@ -144,8 +161,8 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
       <div className="panel-heading">
         <h2 id="tutor-title"><span className="status-dot accent-dot" /> AI Assistant</h2>
         <div className="tutor-actions">
-          {problem.type === 'code' && <button type="button" className="tutor-action" disabled={progress.hintLevel === 3 || hintBusy || clearing} onClick={() => void hint()}>
-            <Lightbulb size={16} aria-hidden="true" /> {progress.hintLevel === 3 ? 'Hints used' : 'Next hint'} <span>{progress.hintLevel}/3</span>
+          {'hints' in problem && <button type="button" className="tutor-action" disabled={hintLevel === 3 || hintBusy || clearing} onClick={() => void hint()}>
+            <Lightbulb size={16} aria-hidden="true" /> {hintLevel === 3 ? 'Hints used' : 'Next hint'} <span>{hintLevel}/3</span>
           </button>}
           <button type="button" className="tutor-action" disabled={clearing || hintBusy || (turns.length === 0 && !pending)} onClick={() => void clearChat()}>
             <Trash2 size={14} aria-hidden="true" /> Clear chat

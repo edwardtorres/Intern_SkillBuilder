@@ -22,7 +22,7 @@ export function Shell() {
 
   return (
     <>
-      <div className="backdrop" aria-hidden="true"><div /></div>
+      <div className="backdrop" aria-hidden="true" />
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header page-gutter">
         <div className="header-inner">

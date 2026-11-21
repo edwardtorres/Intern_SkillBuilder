@@ -1,4 +1,6 @@
-import { GoogleGenAI } from '@google/genai'
+import { setTimeout as delay } from 'node:timers/promises'
+import { ApiError, FinishReason, GoogleGenAI, ThinkingLevel } from '@google/genai'
+import type { GenerateContentParameters } from '@google/genai'
 import type { Request, Response } from 'express'
 import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
@@ -78,33 +80,67 @@ export async function respondToTutor(req: Request, res: Response, problem: Probl
     return
   }
   const { protectedText, context } = makeRequestContext(problem, req.body)
-  const signal = AbortSignal.timeout(25_000)
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite'
+  const hydrogen = model.replace(/^models\//, '') === 'gemini-4-hydrogen'
+  const signal = AbortSignal.timeout(hydrogen ? 45_000 : 25_000)
   try {
-    const ai = new GoogleGenAI({ apiKey })
-    const stream = await ai.models.generateContentStream({
-      model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite',
+    const ai = new GoogleGenAI({ apiKey, vertexai: false })
+    const generation: GenerateContentParameters = {
+      model,
       contents: JSON.stringify(context),
-      config: { systemInstruction: instruction, maxOutputTokens: 350, temperature: 0.35, abortSignal: signal },
-    })
-    // Inspect the complete upstream response before returning any part of it.
+      config: {
+        systemInstruction: instruction,
+        abortSignal: signal,
+        ...(hydrogen
+          // Hydrogen counts reasoning against its output budget.
+          ? { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+          : { maxOutputTokens: 350, temperature: 0.35 }),
+      },
+    }
+    // Hydrogen's streaming endpoint can stall during demand spikes.
+    const chunks = hydrogen
+      ? [await ai.models.generateContent(generation).catch(async (error: unknown) => {
+        if (!(error instanceof ApiError) || error.status !== 503 || signal.aborted) throw error
+        await delay(1000, undefined, { signal })
+        return ai.models.generateContent(generation)
+      })]
+      : await ai.models.generateContentStream(generation)
+    // Inspect the complete response before returning any of it to the browser.
     let raw = ''
-    for await (const chunk of stream) {
+    let finishReason: FinishReason | undefined
+    for await (const chunk of chunks) {
       raw += chunk.text || ''
+      finishReason = chunk.candidates?.[0]?.finishReason ?? finishReason
       if (raw.length > 6000) break
     }
-    const reply = guardReply(raw, protectedText)
     if (res.destroyed) return
+    if (!raw.trim()) {
+      const message = finishReason === FinishReason.MAX_TOKENS
+        ? 'Gemini ran out of room before writing a reply. Try a shorter question or use the next built-in hint.'
+        : 'Gemini returned no tutor reply. Try rephrasing your question or use the next built-in hint.'
+      res.status(502).json({ message })
+      return
+    }
+    const reply = guardReply(raw, protectedText)
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
     for (const chunk of reply.match(/.{1,64}(?:\s|$)|\S+/g) || [reply]) {
       res.write('data: ' + JSON.stringify(chunk) + '\n\n')
     }
     res.end()
   } catch (error) {
-    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 0
-    if (status === 429) {
-      res.status(429).json({ message: 'The tutor hit its Gemini limit. Try again in a little while or use the next built-in hint.' })
-      return
+    if (res.destroyed) return
+    const status = error instanceof ApiError ? error.status : 0
+    const errors: Record<number, string> = {
+      400: 'Gemini rejected the request. Check the API key and model in server/.env.',
+      401: 'Gemini could not authenticate. Check that server/.env contains a valid Google AI Studio API key.',
+      403: 'Gemini denied access. Check the API key and project access in Google AI Studio.',
+      404: 'Gemini could not find the configured model. Check GEMINI_MODEL and model access in Google AI Studio.',
+      429: 'The tutor hit its Gemini limit. Try again in a little while or use the next built-in hint.',
+      503: 'Gemini is busy serving other requests. Try again in a little while or use the next built-in hint.',
     }
-    res.status(502).json({ message: 'The tutor is temporarily unavailable. Check your Gemini key and model in server/.env, or try a built-in hint.' })
+    const message = signal.aborted
+      ? 'Gemini took too long to reply. Try again or use the next built-in hint.'
+      : errors[status] || 'The local server could not get a reply from Gemini. Check your connection and try again.'
+    res.status(signal.aborted ? 504 : [429, 503].includes(status) ? status : 502).json({ message })
   }
 }

@@ -29,13 +29,21 @@ function captureResponse() {
   }
 }
 
-test('the Gemini proxy vets streamed text and handles rate limits', async (t) => {
-  const original = process.env.GEMINI_API_KEY
+function setTestConfig(t, model) {
+  const keyBefore = process.env.GEMINI_API_KEY
+  const modelBefore = process.env.GEMINI_MODEL
   process.env.GEMINI_API_KEY = 'test-key'
+  process.env.GEMINI_MODEL = model
   t.after(() => {
-    if (original === undefined) delete process.env.GEMINI_API_KEY
-    else process.env.GEMINI_API_KEY = original
+    if (keyBefore === undefined) delete process.env.GEMINI_API_KEY
+    else process.env.GEMINI_API_KEY = keyBefore
+    if (modelBefore === undefined) delete process.env.GEMINI_MODEL
+    else process.env.GEMINI_MODEL = modelBefore
   })
+}
+
+test('the Gemini proxy vets streamed text and handles rate limits', async (t) => {
+  setTestConfig(t, 'gemini-3.1-flash-lite')
 
   const problem = coding[0]
   const reference = codingGrading[problem.id].reference.javascript
@@ -65,4 +73,41 @@ test('the Gemini proxy vets streamed text and handles rate limits', async (t) =>
   await respondToTutor(request, throttled, problem)
   assert.equal(throttled.statusCode, 429)
   assert.match(throttled.body.message, /built-in hint/)
+})
+
+test('Hydrogen gets a reasoning budget and an empty upstream reply is reported', async (t) => {
+  setTestConfig(t, 'models/gemini-4-hydrogen')
+  const request = { body: { question: 'What should I try?' } }
+  const response = captureResponse()
+  let config
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, init) => {
+    assert.ok(new URL(url).pathname.endsWith(':generateContent'))
+    config = JSON.parse(init.body).generationConfig
+    return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] })
+  })
+  await respondToTutor(request, response, coding[0])
+  assert.equal(config.thinkingConfig.thinkingLevel, 'LOW')
+  assert.equal(config.maxOutputTokens, 2048)
+  assert.equal(response.statusCode, 502)
+  assert.match(response.body.message, /ran out of room/)
+
+  fetch.mock.mockImplementation(async () => Response.json({
+    error: { status: 'NOT_FOUND', message: 'model unavailable' },
+  }, { status: 404 }))
+  const missingModel = captureResponse()
+  await respondToTutor(request, missingModel, coding[0])
+  assert.match(missingModel.body.message, /GEMINI_MODEL/)
+})
+
+test('Hydrogen retries once when Gemini is busy and returns the next reply', async (t) => {
+  setTestConfig(t, 'gemini-4-hydrogen')
+  const busy = { error: { status: 'UNAVAILABLE', message: 'high demand' } }
+  const response = captureResponse()
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    candidates: [{ content: { role: 'model', parts: [{ text: 'What would you compare first?' }] } }],
+  }))
+  fetch.mock.mockImplementationOnce(async () => Response.json(busy, { status: 503 }))
+  await respondToTutor({ body: { question: 'What should I try?' } }, response, coding[0])
+  assert.equal(fetch.mock.callCount(), 2)
+  assert.ok(response.chunks.join('').includes('What would you compare first?'))
 })

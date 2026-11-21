@@ -16,12 +16,12 @@ Open [Intern Prep](http://127.0.0.1:5173/). The frontend uses port 5173 and prox
 ## Enable live tutor chat
 
 1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
-2. Copy `server/.env.example` to `server/.env`. Set `GEMINI_API_KEY` to your key. Leave `GEMINI_MODEL` at `gemini-3.1-flash-lite` or set it to another supported Gemini text model.
+2. Copy `server/.env.example` to `server/.env`. Set `GEMINI_API_KEY` in `server/.env` and keep the example blank. Use `GEMINI_MODEL=gemini-4-hydrogen` for Hydrogen, or keep the default `gemini-3.1-flash-lite`.
 3. Restart `npm run dev`.
 
 The default model is listed with a free standard tier for text as of November 20, 2026. See [Google’s Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite).
 
-Live chat sends the current problem, draft, test summary, hint level, and recent turns to Gemini through the local proxy. The proxy checks the streamed response before releasing it to the chat. The API key and stored reference solution stay on the server during coaching. Built-in hints and practice work without a key.
+Live chat sends the current problem, draft, test summary, hint level, and recent turns to Gemini through the local proxy. The proxy checks Gemini’s response before releasing it to the chat. The API key and stored reference solution stay on the server during coaching. Built-in hints and practice work without a key.
 
 ## Practice and progress
 

@@ -26,22 +26,9 @@ a { color: inherit; }
 :focus-visible { outline: 2px solid #ffbfad; outline-offset: 4px; }
 ::selection { background: #a6cddd; color: #071d2d; }
 
-.backdrop { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: #081c2e; }
-.backdrop::before {
-  content: ""; position: absolute; inset: -5%;
-  background:
-    radial-gradient(ellipse 28% 20% at 81% 74%, #e2948b6e 0%, #d172694b 30%, transparent 69%),
-    radial-gradient(ellipse 61% 50% at 18% 38%, #2584a9 0%, #115073 45%, transparent 78%),
-    radial-gradient(ellipse 37% 59% at 85% 42%, #346d9c 0%, #183f66 53%, transparent 98%),
-    radial-gradient(ellipse 37% 83% at 52% 39%, #020f20 0%, #071929 54%, transparent 91%),
-    linear-gradient(163deg, #0b243a 0%, #092c45 43%, #071929 87%);
-  filter: blur(12px);
-}
-.backdrop > div {
-  position: absolute; inset: 0; backdrop-filter: blur(10px);
-  background:
-    linear-gradient(180deg, #061a2b61, transparent 40%, #05152226 78%, #051522b0),
-    repeating-linear-gradient(90deg, #071d2c1f 0px, #071d2c0f 4px, #8ccbfc15 11px, #0e304712 14px, #030f2080 16px, #061a2b30 19px, #061a2b00 43px, #ace3ff25 45px, #061a2b70 47px, #020d1d30 49px);
+.backdrop {
+  position: fixed; z-index: -1; inset: 0;
+  background: linear-gradient(145deg, #0a1c2d 0%, #16405b 52%, #0a2032 100%);
 }
 .page-gutter { padding-inline: var(--gutter); }
 .skip-link { position: absolute; top: 8px; left: var(--gutter); z-index: 10; background: #fff; color: #071b2c; padding: 8px 14px; transform: translateY(-160%); }
@@ -109,29 +96,24 @@ a { color: inherit; }
 .circle-arrow { display: inline-grid; flex: 0 0 37px; width: 37px; height: 37px; place-items: center; border-radius: 50%; color: white; background: #0a1722; }
 
 .skill-section { width: min(100%, 674px); margin: clamp(45px, 7vh, 98px) auto 0; }
-.skill-heading { display: flex; align-items: baseline; justify-content: space-between; margin: 0 30px 15px; }
+.skill-heading { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 15px; }
 .skill-heading h2 { font-size: 1.51rem; font-weight: 620; letter-spacing: -.038em; }
 .skill-heading > span { color: #cae0ec; font-family: var(--mono); font-size: .74rem; }
-.skill-stack { display: grid; justify-items: center; padding: 0 19px 4px; }
+.skill-stack { display: grid; gap: 7px; }
 .skill-card {
-  --angle: 0deg; --offset: 0px; --card-width: 100%;
   position: relative; isolation: isolate; display: grid; grid-template-columns: 58px 1fr 100px 34px;
-  width: var(--card-width); min-height: 71px; align-items: center; gap: 12px; padding: 9px 12px;
+  min-height: 71px; align-items: center; gap: 12px; padding: 9px 12px;
   border: 1px solid #9fc2d17a; background: linear-gradient(112deg, #214760ed, #0e2b43f5);
-  border-radius: 20px 30px 26px 26px; overflow: hidden;
+  border-radius: 17px; overflow: hidden;
   box-shadow: 0 8px 21px #040d187d, inset 0 1px #dfedf425;
-  transform: translateX(var(--offset)) rotate(var(--angle)); transition: transform .2s, border-color .2s, filter .2s;
+  transition: border-color .2s, filter .2s;
 }
 .skill-card::before {
   content: ""; z-index: -1; position: absolute; inset: 0 auto 0 0; width: var(--mastery);
-  background: repeating-linear-gradient(90deg, #cee4ee0c 0 8px, #d4edfa23 9px, transparent 12px 19px), linear-gradient(90deg, #347392, #427f9c);
+  background: linear-gradient(90deg, #347392, #427f9c);
   transition: width .4s ease;
 }
-.skill-card:is(:hover, :focus-visible) { z-index: 2; transform: translateX(0) rotate(0) scale(1.025); border-color: #e6f3fd; filter: brightness(1.16); }
-.skill-dsa { --offset: 10px; --angle: -1.4deg; --card-width: 91%; }
-.skill-oop { --offset: -12px; --angle: .8deg; --card-width: 100%; z-index: 1; }
-.skill-git { --offset: 16px; --angle: -1.15deg; --card-width: 94%; }
-.skill-systems { --offset: -3px; --angle: .7deg; --card-width: 86%; }
+.skill-card:is(:hover, :focus-visible) { border-color: #e6f3fd; filter: brightness(1.12); }
 .skill-icon { display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid #c4e4f34e; border-radius: 13px; background: #081e346e; }
 .skill-title { font-size: clamp(1.14rem, 2.1vw, 1.56rem); letter-spacing: -.034em; font-weight: 650; line-height: 1.05; }
 .skill-title small { display: block; margin-top: 4px; color: #c1d8e6; font-size: .79rem; font-weight: 460; letter-spacing: 0; }
@@ -139,15 +121,7 @@ a { color: inherit; }
 .skill-score strong { color: #f7fbff; font-size: 1.9rem; font-weight: 630; letter-spacing: -.05em; line-height: 1.1; }
 .skill-arrow { justify-self: center; opacity: .8; }
 
-.stripe-band { display: grid; gap: 5px; padding-top: 5px; }
-.stripe-band i { display: block; height: 1px; background: #f2f9fd; }
-.stripe-band i:nth-child(2) { height: 2px; }
-.stripe-band i:nth-child(3) { height: 3px; }
-.stripe-band i:nth-child(4) { height: 4px; }
-.stripe-band i:nth-child(5) { height: 5px; }
-.stripe-band i:nth-child(6) { height: 6px; }
-.stripe-band i:nth-child(7) { height: 8px; }
-.stripe-band i:nth-child(8) { height: 11px; }
+.section-divider { margin: 0; border: 0; border-top: 4px solid #f2f9fd; }
 .upcoming { background: #081d2cdd; padding-top: 29px; padding-bottom: 35px; }
 .upcoming h2 { margin: 0 0 13px; font-size: 1.52rem; font-weight: 620; letter-spacing: -.035em; }
 .upcoming-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 23px; }
@@ -338,19 +312,13 @@ pre { font-family: var(--mono); background: #061520; padding: 12px; border: 1px 
   .start-card .circle-arrow { width: 27px; height: 27px; flex-basis: 27px; }
   .start-card .circle-arrow svg { width: 15px; }
   .skill-section { margin-top: 35px; }
-  .skill-stack { padding-inline: 6px; }
-  .skill-heading { margin-inline: 9px; }
-  .skill-card { grid-template-columns: 38px 1fr 55px 15px; gap: 7px; min-height: 60px; padding: 7px 9px; border-radius: 13px 19px 16px 18px; }
+  .skill-card { grid-template-columns: 38px 1fr 55px 15px; gap: 7px; min-height: 60px; padding: 7px 9px; border-radius: 13px; }
   .skill-icon { width: 34px; height: 34px; border-radius: 8px; }
   .skill-icon svg { width: 18px; }
   .skill-title { font-size: 1.02rem; }
   .skill-title small { font-size: .73rem; }
   .skill-score strong { font-size: 1.45rem; }
   .skill-arrow { width: 15px; }
-  .skill-dsa { --offset: 5px; --card-width: 95%; }
-  .skill-oop { --offset: -4px; }
-  .skill-git { --offset: 6px; --card-width: 97%; }
-  .skill-systems { --offset: 0px; --card-width: 91%; }
   .upcoming-grid { grid-template-columns: 1fr; gap: 0; }
   .upcoming-grid a:not(:first-child) { border-top: 0; }
   .track-hero { grid-template-columns: 1fr; gap: 13px; margin-top: 24px; }

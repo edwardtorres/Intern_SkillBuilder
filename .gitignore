@@ -6,3 +6,4 @@ dist/
 !.env.example
 public/pyodide/
 server/.local/
+/server/New Text Document.txt

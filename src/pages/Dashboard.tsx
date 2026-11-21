@@ -48,7 +48,7 @@ export function Dashboard() {
               const collection = problems.filter(({ track: id }) => id === track.id)
               const percent = mastery(collection, scores)
               return (
-                <Link className={'skill-card skill-' + track.id} key={track.id} to={'/track/' + track.id}
+                <Link className="skill-card" key={track.id} to={'/track/' + track.id}
                   style={{ '--mastery': percent + '%' } as CSSProperties}
                   aria-label={track.title + ', ' + percent + '% mastery'}>
                   <span className="skill-icon"><TrackIcon track={track.id} size={24} /></span>
@@ -61,7 +61,7 @@ export function Dashboard() {
           </div>
         </section>
       </section>
-      <div className="stripe-band" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => <i key={index} />)}</div>
+      <hr className="section-divider" />
       <section className="upcoming page-gutter" aria-labelledby="upcoming-title">
         <h2 id="upcoming-title">Coming soon</h2>
         <div className="upcoming-grid">

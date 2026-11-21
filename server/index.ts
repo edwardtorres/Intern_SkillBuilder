@@ -3,6 +3,7 @@ import { problems } from '../content/index.ts'
 import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
 import { respondToTutor } from './tutor.ts'
+import { readTutorConfig } from './tutor-config.ts'
 
 const app = express()
 const catalog = new Map(problems.map((problem) => [problem.id, problem]))
@@ -20,7 +21,10 @@ app.use('/api', (req, res, next) => {
 })
 app.use(express.json({ limit: '48kb' }))
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, tutor: Boolean(process.env.GEMINI_API_KEY?.trim()) }))
+app.get('/api/health', async (_req, res) => {
+  const config = await readTutorConfig().catch(() => null)
+  res.json({ ok: true, tutor: Boolean(config?.apiKey) })
+})
 
 app.get('/api/problems/:id/hidden', (req, res) => {
   const data = Object.hasOwn(codingGrading, req.params.id) ? codingGrading[req.params.id] : undefined
@@ -53,7 +57,9 @@ app.post('/api/problems/:id/answer', (req, res) => {
 app.post('/api/problems/:id/tutor', async (req, res) => {
   const problem = catalog.get(req.params.id)
   if (!problem) return res.sendStatus(404)
-  await respondToTutor(req, res, problem)
+  const config = await readTutorConfig().catch(() => null)
+  if (!config) return res.status(503).json({ message: 'The tutor could not read server/.env. Check that the file is accessible and try again.' })
+  await respondToTutor(req, res, problem, config)
 })
 
 app.listen(4318, '127.0.0.1', () => console.log('Intern Prep API listening on http://127.0.0.1:4318'))

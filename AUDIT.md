@@ -13,3 +13,9 @@
 - Switched Hydrogen to Gemini’s standard generation endpoint with low reasoning, a larger output budget, and one retry for HTTP 503. A direct Hydrogen probe succeeded, but the full tutor request still received Google’s high-demand response. The tutor returned a live reply using Flash-Lite.
 - Restored the blank `server/.env.example` template and added the untracked credential copy to Git’s ignore list. A diagnostic surfaced the old key, so it should be rotated before restarting. The active model setting remains Hydrogen.
 - The production build and all seven tests passed. The existing Monaco bundle size warning remains.
+
+## November 20, 2026 · Live tutor recovery
+
+- Reproduced the timeout on the running app. The API process predated the latest `server/.env` edit, and a separate direct test of the newly selected Gemini 3.8 Flash also timed out.
+- Set the local model to `gemini-3.1-flash-lite` with the existing key. Updated the tutor to load `server/.env` per request and restarted the app on its usual ports.
+- Sent a starter question through the browser chat and received a live, exercise-specific Gemini reply. All eight automated tests and the production build passed. The existing Monaco bundle size warning remains.

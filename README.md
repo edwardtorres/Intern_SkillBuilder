@@ -17,7 +17,7 @@ Open [Intern Prep](http://127.0.0.1:5173/). The frontend uses port 5173 and prox
 
 1. Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey).
 2. Copy `server/.env.example` to `server/.env`. Set `GEMINI_API_KEY` in `server/.env` and keep the example blank. Use `GEMINI_MODEL=gemini-4-hydrogen` for Hydrogen, or keep the default `gemini-3.1-flash-lite`.
-3. Restart `npm run dev`.
+3. Start the app with `npm run dev` if it is stopped. The tutor reads `server/.env` on each request, so changes to the key or model take effect on the next message.
 
 The default model is listed with a free standard tier for text as of November 20, 2026. See [Google’s Gemini API pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite).
 

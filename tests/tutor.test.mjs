@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
 import { coding } from '../content/coding.ts'
 import { codingGrading } from '../content/private/coding.ts'
 import { guardReply, respondToTutor } from '../server/tutor.ts'
+import { readTutorConfig } from '../server/tutor-config.ts'
+
+test('the tutor reads the current local configuration instead of caching the startup values', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'intern-prep-config-'))
+  const file = pathToFileURL(join(dir, '.env'))
+  t.after(async () => {
+    await unlink(file).catch((error) => { if (error.code !== 'ENOENT') throw error })
+    await rmdir(dir)
+  })
+  assert.equal((await readTutorConfig(file)).apiKey, undefined)
+  await writeFile(file, 'GEMINI_API_KEY="first-test-key"\nGEMINI_MODEL=gemini-4-hydrogen\n')
+  assert.deepEqual(await readTutorConfig(file), testConfig('gemini-4-hydrogen', 'first-test-key'))
+  await writeFile(file, 'GEMINI_API_KEY="second-test-key" # rotated\n')
+  assert.deepEqual(await readTutorConfig(file), testConfig('gemini-3.1-flash-lite', 'second-test-key'))
+})
 
 test('the output guard removes code fences and inline code', () => {
   const fence = String.fromCharCode(96).repeat(3)
@@ -29,21 +48,12 @@ function captureResponse() {
   }
 }
 
-function setTestConfig(t, model) {
-  const keyBefore = process.env.GEMINI_API_KEY
-  const modelBefore = process.env.GEMINI_MODEL
-  process.env.GEMINI_API_KEY = 'test-key'
-  process.env.GEMINI_MODEL = model
-  t.after(() => {
-    if (keyBefore === undefined) delete process.env.GEMINI_API_KEY
-    else process.env.GEMINI_API_KEY = keyBefore
-    if (modelBefore === undefined) delete process.env.GEMINI_MODEL
-    else process.env.GEMINI_MODEL = modelBefore
-  })
+function testConfig(model, apiKey = 'test-key') {
+  return { apiKey, model }
 }
 
 test('the Gemini proxy vets streamed text and handles rate limits', async (t) => {
-  setTestConfig(t, 'gemini-3.1-flash-lite')
+  const config = testConfig('gemini-3.1-flash-lite')
 
   const problem = coding[0]
   const reference = codingGrading[problem.id].reference.javascript
@@ -60,7 +70,7 @@ test('the Gemini proxy vets streamed text and handles rate limits', async (t) =>
   })
   const request = { body: { question: 'What should I try?', work: reference } }
   const response = captureResponse()
-  await respondToTutor(request, response, problem)
+  await respondToTutor(request, response, problem, config)
   assert.equal(response.headers['Content-Type'], 'text/event-stream')
   assert.ok(response.chunks.join('').includes(chunks[0]))
   assert.ok(!response.chunks.join('').includes('const clean'))
@@ -70,13 +80,13 @@ test('the Gemini proxy vets streamed text and handles rate limits', async (t) =>
     error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' },
   }, { status: 429 }))
   const throttled = captureResponse()
-  await respondToTutor(request, throttled, problem)
+  await respondToTutor(request, throttled, problem, config)
   assert.equal(throttled.statusCode, 429)
   assert.match(throttled.body.message, /built-in hint/)
 })
 
 test('Hydrogen gets a reasoning budget and an empty upstream reply is reported', async (t) => {
-  setTestConfig(t, 'models/gemini-4-hydrogen')
+  const settings = testConfig('models/gemini-4-hydrogen')
   const request = { body: { question: 'What should I try?' } }
   const response = captureResponse()
   let config
@@ -85,7 +95,7 @@ test('Hydrogen gets a reasoning budget and an empty upstream reply is reported',
     config = JSON.parse(init.body).generationConfig
     return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] })
   })
-  await respondToTutor(request, response, coding[0])
+  await respondToTutor(request, response, coding[0], settings)
   assert.equal(config.thinkingConfig.thinkingLevel, 'LOW')
   assert.equal(config.maxOutputTokens, 2048)
   assert.equal(response.statusCode, 502)
@@ -95,19 +105,18 @@ test('Hydrogen gets a reasoning budget and an empty upstream reply is reported',
     error: { status: 'NOT_FOUND', message: 'model unavailable' },
   }, { status: 404 }))
   const missingModel = captureResponse()
-  await respondToTutor(request, missingModel, coding[0])
+  await respondToTutor(request, missingModel, coding[0], settings)
   assert.match(missingModel.body.message, /GEMINI_MODEL/)
 })
 
 test('Hydrogen retries once when Gemini is busy and returns the next reply', async (t) => {
-  setTestConfig(t, 'gemini-4-hydrogen')
   const busy = { error: { status: 'UNAVAILABLE', message: 'high demand' } }
   const response = captureResponse()
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({
     candidates: [{ content: { role: 'model', parts: [{ text: 'What would you compare first?' }] } }],
   }))
   fetch.mock.mockImplementationOnce(async () => Response.json(busy, { status: 503 }))
-  await respondToTutor({ body: { question: 'What should I try?' } }, response, coding[0])
+  await respondToTutor({ body: { question: 'What should I try?' } }, response, coding[0], testConfig('gemini-4-hydrogen'))
   assert.equal(fetch.mock.callCount(), 2)
   assert.ok(response.chunks.join('').includes('What would you compare first?'))
 })

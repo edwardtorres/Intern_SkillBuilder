@@ -5,6 +5,7 @@ import type { Request, Response } from 'express'
 import { codingGrading } from '../content/private/coding.ts'
 import { choiceGrading } from '../content/private/questions.ts'
 import type { Problem } from '../content/types.ts'
+import type { TutorConfig } from './tutor-config.ts'
 
 const instruction = [
   'You are the Socratic tutor in Intern Prep. Help the learner reason; never solve their exercise.',
@@ -69,8 +70,7 @@ function makeRequestContext(problem: Problem, body: Request['body']) {
   }
 }
 
-export async function respondToTutor(req: Request, res: Response, problem: Problem) {
-  const apiKey = process.env.GEMINI_API_KEY?.trim()
+export async function respondToTutor(req: Request, res: Response, problem: Problem, { apiKey, model }: TutorConfig) {
   if (!apiKey) {
     res.status(503).json({ message: 'Live chat needs a Gemini API key in server/.env. You can still use the built-in hints.' })
     return
@@ -80,7 +80,6 @@ export async function respondToTutor(req: Request, res: Response, problem: Probl
     return
   }
   const { protectedText, context } = makeRequestContext(problem, req.body)
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite'
   const hydrogen = model.replace(/^models\//, '') === 'gemini-4-hydrogen'
   const signal = AbortSignal.timeout(hydrogen ? 45_000 : 25_000)
   try {

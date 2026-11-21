@@ -19,3 +19,9 @@
 - Reproduced the timeout on the running app. The API process predated the latest `server/.env` edit, and a separate direct test of the newly selected Gemini 3.8 Flash also timed out.
 - Set the local model to `gemini-3.1-flash-lite` with the existing key. Updated the tutor to load `server/.env` per request and restarted the app on its usual ports.
 - Sent a starter question through the browser chat and received a live, exercise-specific Gemini reply. All eight automated tests and the production build passed. The existing Monaco bundle size warning remains.
+
+## November 20, 2026 · Chat controls
+
+- Added a multiline tutor composer. Shift+Enter inserts a line break and Enter sends. Added Clear chat for the current exercise, including while a reply is pending.
+- In an isolated browser preview, verified that a multiline message reached the live tutor, clearing persisted after reload, hint usage and the unsent draft were preserved when clearing, and a pending reply was canceled in the chat.
+- All eight tests and the production build passed. The existing Monaco bundle size warning remains.

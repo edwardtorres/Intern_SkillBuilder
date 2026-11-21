@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowUp, Lightbulb } from 'lucide-react'
+import { ArrowUp, Lightbulb, Trash2 } from 'lucide-react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { apiRequest, errorMessage } from '../api'
 import { db, updateProgress } from '../db'
@@ -36,6 +36,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [hintBusy, setHintBusy] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const [partial, setPartial] = useState('')
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
@@ -46,7 +47,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
   }, [turns, partial, pending])
 
   async function hint() {
-    if (hintBusy || problem.type !== 'code' || progress.hintLevel >= 3) return
+    if (clearing || hintBusy || problem.type !== 'code' || progress.hintLevel >= 3) return
     setHintBusy(true)
     setError('')
     try {
@@ -68,10 +69,24 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     }
   }
 
+  async function clearChat() {
+    if (clearing || hintBusy) return
+    setClearing(true)
+    request.current?.abort()
+    setError('')
+    try {
+      await db.chat.where('problemId').equals(problem.id).delete()
+    } catch {
+      setError('The browser could not clear this conversation.')
+    } finally {
+      setClearing(false)
+    }
+  }
+
   async function ask(event: FormEvent) {
     event.preventDefault()
     const question = input.trim()
-    if (!question || request.current) return
+    if (!question || clearing || request.current) return
     const controller = new AbortController()
     request.current = controller
     setPending(true)
@@ -79,10 +94,15 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     setInput('')
     let answer = ''
     try {
-      await db.chat.add({ problemId: problem.id, role: 'learner', text: question })
+      const { history, questionId } = await db.transaction('rw', db.chat, async () => {
+        const history = await db.chat.where('problemId').equals(problem.id).reverse().limit(8).toArray()
+        const questionId = await db.chat.add({ problemId: problem.id, role: 'learner', text: question })
+        return { history: history.reverse(), questionId }
+      })
+      controller.signal.throwIfAborted()
       const response = await apiRequest(problem.id, 'tutor', {
         question, work, language, hintLevel: progress.hintLevel, passed: progress.solved,
-        results: resultSummary, history: turns.slice(-8),
+        results: resultSummary, history,
       }, controller.signal)
       const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader()
       if (!reader) throw new Error('The tutor returned an empty response.')
@@ -98,12 +118,18 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
         }
         setPartial(answer)
       }
+      controller.signal.throwIfAborted()
       if (!answer.trim()) throw new Error('The tutor returned an empty response. Try asking again.')
-      await db.chat.add({ problemId: problem.id, role: 'assistant', text: answer })
+      await db.transaction('rw', db.chat, async () => {
+        const savedQuestion = await db.chat.get(questionId)
+        if (!controller.signal.aborted && savedQuestion) {
+          await db.chat.add({ problemId: problem.id, role: 'assistant', text: answer })
+        }
+      })
     } catch (problem) {
       if (!controller.signal.aborted) {
         setError(errorMessage(problem))
-        setInput(question)
+        setInput((current) => current || question)
       }
     } finally {
       request.current = null
@@ -117,9 +143,14 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     <div className="tutor-bubble">
       <div className="panel-heading">
         <h2 id="tutor-title"><span className="status-dot accent-dot" /> AI Assistant</h2>
-        {problem.type === 'code' && <button className="hint-button" disabled={progress.hintLevel === 3 || hintBusy} onClick={() => void hint()}>
-          <Lightbulb size={16} aria-hidden="true" /> {progress.hintLevel === 3 ? 'Hints used' : 'Next hint'} <span>{progress.hintLevel}/3</span>
-        </button>}
+        <div className="tutor-actions">
+          {problem.type === 'code' && <button type="button" className="tutor-action" disabled={progress.hintLevel === 3 || hintBusy || clearing} onClick={() => void hint()}>
+            <Lightbulb size={16} aria-hidden="true" /> {progress.hintLevel === 3 ? 'Hints used' : 'Next hint'} <span>{progress.hintLevel}/3</span>
+          </button>}
+          <button type="button" className="tutor-action" disabled={clearing || hintBusy || (turns.length === 0 && !pending)} onClick={() => void clearChat()}>
+            <Trash2 size={14} aria-hidden="true" /> Clear chat
+          </button>
+        </div>
       </div>
       <div className="chat-history" role="log" ref={scrollArea} aria-label="Tutor conversation">
         {turns.length === 0 && <p className="chat-turn assistant">Where are you stuck? Tell me what you’ve tried so far.</p>}
@@ -130,8 +161,16 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
       {error && <p className="tutor-error" role="alert">{error}</p>}
       <form className="chat-form" onSubmit={ask}>
         <label className="sr-only" htmlFor="tutor-input">Ask the tutor</label>
-        <input id="tutor-input" placeholder="Ask the tutor…" value={input} onChange={(event) => setInput(event.target.value)} maxLength={1600} />
-        <button type="submit" title="Send message" aria-label="Send message" disabled={pending || !input.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
+        <span id="tutor-shortcuts" className="sr-only">Press Enter to send or Shift+Enter for a new line.</span>
+        <textarea id="tutor-input" aria-describedby="tutor-shortcuts" placeholder="Ask the tutor…" rows={2} value={input}
+          onChange={(event) => setInput(event.target.value)} maxLength={1600}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+            event.preventDefault()
+            event.currentTarget.form?.requestSubmit()
+          }}
+        />
+        <button type="submit" title="Send message" aria-label="Send message" disabled={clearing || pending || !input.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
       </form>
     </div>
     <Mascot state={mascotState} />

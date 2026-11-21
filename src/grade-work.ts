@@ -33,6 +33,7 @@ export async function gradeWork(
     const result = await sqlRunner.run({ query: work, ordered: problem.ordered, checks }, signal)
     return { language: 'sql', result, outcome: outcomeFor(result) }
   }
+  if (problem.type === 'behavioral') return { outcome: work.trim() ? 'pass' : 'fail' }
   if (selection === undefined) return { outcome: 'fail', choiceResult: { passed: false, explanation: 'No answer selected.' } }
   const response = await apiRequest(problem.id, 'answer', { choice: selection }, signal)
   const answer: ChoiceResult = await response.json()

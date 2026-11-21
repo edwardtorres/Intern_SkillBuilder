@@ -5,6 +5,7 @@ import { choiceGrading } from '../content/private/questions.ts'
 import { referenceQueries } from '../content/private/sql.ts'
 import { sqlChecks } from './sql.ts'
 import { reviewInterview } from './interview.ts'
+import { reviewBehavioral } from './behavioral.ts'
 import { respondToTutor } from './tutor.ts'
 import { readTutorConfig } from './tutor-config.ts'
 
@@ -29,6 +30,11 @@ app.get('/api/health', async (_req, res) => {
   res.json({ ok: true, tutor: Boolean(config?.apiKey) })
 })
 app.post('/api/interviews/review', reviewInterview)
+app.post('/api/problems/:id/behavioral-feedback', async (req, res) => {
+  const problem = catalog.get(req.params.id)
+  if (problem?.type !== 'behavioral') return res.sendStatus(404)
+  await reviewBehavioral(req, res, problem)
+})
 
 app.get('/api/problems/:id/hidden', (req, res) => {
   const data = Object.hasOwn(codingGrading, req.params.id) ? codingGrading[req.params.id] : undefined
@@ -65,7 +71,7 @@ app.post('/api/problems/:id/answer', (req, res) => {
 
 app.post('/api/problems/:id/tutor', async (req, res) => {
   const problem = catalog.get(req.params.id)
-  if (!problem) return res.sendStatus(404)
+  if (!problem || problem.type === 'behavioral') return res.sendStatus(404)
   const config = await readTutorConfig().catch(() => null)
   if (!config) return res.status(503).json({ message: 'The tutor could not read server/.env. Check that the file is accessible and try again.' })
   await respondToTutor(req, res, problem, config)

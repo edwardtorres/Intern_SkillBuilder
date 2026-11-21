@@ -56,6 +56,7 @@ export async function reviewInterview(req: Request, res: Response) {
           'For concept questions, evaluate the reasoning behind their choice in place of algorithm design or complexity.',
           'Give a short evidence-based summary and two or three specific improvements.',
           'You may describe an optimal approach in plain English. Do not emit code, SQL, or fenced blocks.',
+          'For behavioral responses, point out gaps and ask follow-up questions without composing, quoting, or rewriting the candidate’s answer.',
           'Do not invent test results, code, or notes. Return only the requested JSON.',
         ].join(' '),
         responseMimeType: 'application/json',

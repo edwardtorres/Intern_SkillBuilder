@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { problems, tracks } from '../../content'
+import { competencies, missingCompetencies } from '../../content/behavioral'
 import { db, mastery, streak } from '../db'
 import { CircleArrow } from '../components/Shell'
 import { TrackIcon } from '../components/TrackIcon'
@@ -13,6 +14,8 @@ const upcoming = tracks.filter((track) => !active.includes(track))
 export function Dashboard() {
   const progress = useLiveQuery(() => db.progress.toArray(), [], [])
   const attempts = useLiveQuery(() => db.attempts.toArray(), [], [])
+  const stories = useLiveQuery(() => db.stories.toArray())
+  const gaps = stories && missingCompetencies(stories)
   const scores = new Map(progress.map((entry) => [entry.problemId, entry]))
   const solved = problems.filter(({ id }) => scores.get(id)?.solved).length
   const recent = [...attempts].reverse().map(({ problemId }) => problems.find(({ id }) => problemId === id)).find((item) => item && !scores.get(item.id)?.solved)
@@ -52,13 +55,22 @@ export function Dashboard() {
                   style={{ '--mastery': percent + '%' } as CSSProperties}
                   aria-label={track.title + ', ' + percent + '% mastery'}>
                   <span className="skill-icon"><TrackIcon track={track.id} size={24} /></span>
-                  <span className="skill-title">{track.title}<small>{collection.length} {track.id === 'dsa' ? 'challenges' : track.id === 'sql' ? 'exercises' : 'questions'}</small></span>
+                  <span className="skill-title">{track.title}<small>{collection.length} {track.id === 'behavioral' ? 'prompts' : track.id === 'dsa' ? 'challenges' : track.id === 'sql' || track.id === 'oop' ? 'exercises' : 'questions'}</small></span>
                   <span className="skill-score"><strong>{percent}</strong>%</span>
                   <ArrowRight size={19} className="skill-arrow" aria-hidden="true" />
                 </Link>
               )
             })}
           </div>
+        </section>
+        <section className="glass-card behavioral-panel dashboard-stories" aria-labelledby="stories-title">
+          <div className="behavioral-heading">
+            <h2 id="stories-title">Story Bank</h2>
+            <Link className="secondary-button" to="/stories">Open Story Bank <ArrowUpRight size={16} aria-hidden="true" /></Link>
+          </div>
+          {gaps && (gaps.length
+            ? <><p className="muted">Competencies without a saved story</p><div className="competency-tags">{gaps.map((tag) => <span key={tag}>{competencies[tag]}</span>)}</div></>
+            : <p>All competencies have a saved story.</p>)}
         </section>
       </section>
       <hr className="section-divider" />

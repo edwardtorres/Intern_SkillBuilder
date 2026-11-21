@@ -2,6 +2,7 @@ import Dexie from 'dexie'
 import type { Table } from 'dexie'
 import type { ChoiceResult, EditorLanguage, HintLevel, Language, Problem, RunResult } from '../content/types.ts'
 import type { InterviewSession } from '../content/interview.ts'
+import type { BehavioralFeedback, Story } from '../content/behavioral.ts'
 import { nextReview, scheduleReview } from './review.ts'
 import type { ReviewEvent, ReviewItem } from './review.ts'
 
@@ -23,6 +24,7 @@ export interface Attempt {
   language?: EditorLanguage
   result?: RunResult
   choiceResult?: ChoiceResult
+  behavioralFeedback?: BehavioralFeedback
 }
 
 export interface ChatTurn {
@@ -46,6 +48,7 @@ export class PrepDatabase extends Dexie {
   settings!: Table<Settings, string>
   review!: Table<ReviewItem, string>
   interviews!: Table<InterviewSession, string>
+  stories!: Table<Story, string>
 
   constructor(name = 'intern-prep') {
     super(name)
@@ -81,6 +84,7 @@ export class PrepDatabase extends Dexie {
       })
       await transaction.table<ReviewItem>('review').bulkAdd(queued)
     })
+    this.version(3).stores({ stories: 'id, updatedAt' })
   }
 }
 
@@ -132,6 +136,9 @@ export function updateProgress(problemId: string, update: (progress: Progress) =
 }
 
 export function mastery(problems: Problem[], progress: Map<string, Progress>) {
+  if (problems.length && problems.every(({ type }) => type === 'behavioral')) {
+    return Math.round(100 * problems.filter(({ id }) => progress.get(id)?.solved).length / problems.length)
+  }
   let total = 0
   let credit = 0
   for (const problem of problems) {

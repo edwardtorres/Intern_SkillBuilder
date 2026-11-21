@@ -13,6 +13,7 @@ import { Task } from '../components/Task'
 import type { TaskTab } from '../components/Task'
 import { gradeWork, workSummary } from '../grade-work'
 import { BackLink, MissingPage } from './Tracks'
+import { BehavioralWorkspace } from './Behavioral'
 
 const Editor = lazy(() => import('../components/CodeEditor'))
 const labels = { javascript: 'JavaScript', python: 'Python' }
@@ -25,6 +26,7 @@ export function WorkspacePage() {
   const settings = useLiveQuery(async () => await db.settings.get('default') ?? defaultSettings)
   const reviewItem = useLiveQuery(async () => problemId && search.has('review') ? await db.review.get(problemId) ?? null : null, [problemId, search.has('review')])
   if (!problem) return <MissingPage />
+  if (problem.type === 'behavioral') return <BehavioralWorkspace key={problem.id} problem={problem} />
   if (!settings || (search.has('review') && reviewItem === undefined)) return <main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>
   const reviewRound = reviewItem && reviewItem.dueAt <= Date.now() ? reviewItem.dueAt : undefined
   return <Workspace key={problem.id + (search.has('review') ? ':review' : '')} problem={problem} defaultLanguage={settings.language} reviewRound={reviewRound} />
@@ -199,7 +201,9 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
                   <Editor key={editorLanguage} language={editorLanguage} value={code} onChange={edit} />
                 </Suspense>}
             </div>
-          </> : 'options' in problem && <div className="answer-body">
+          </> : problem.type === 'behavioral' ? <div className="answer-body">
+            <textarea className="interview-answer" aria-label="Your response" rows={12} maxLength={6000} value={code} onChange={(event) => edit(event.target.value)} />
+          </div> : 'options' in problem && <div className="answer-body">
             {problem.snippet && <pre><code>{problem.snippet}</code></pre>}
             <fieldset disabled={Boolean(busy)}>
               <legend className="sr-only">Select the best answer</legend>
@@ -213,7 +217,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
             </fieldset>
           </div>}
           <div className="editor-actions">
-            <span>{isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : 'Choose one answer.'}</span>
+            <span>{isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : problem.type === 'behavioral' ? 'Write your response in your own words.' : 'Choose one answer.'}</span>
             <div className="button-row">
               {hasEditor && <button className="secondary-button" disabled={Boolean(busy) || (!interview && savedDraft === undefined)} onClick={() => void check('run')}><Play size={15} />{busy === 'run' ? 'Running…' : 'Run'}</button>}
               {!interview && <button className="primary-button" disabled={Boolean(busy) || (hasEditor ? savedDraft === undefined : selection === undefined)} onClick={() => void check('submit')}><Send size={15} />{busy === 'submit' ? 'Checking…' : 'Submit'}</button>}

@@ -87,6 +87,33 @@ a { color: inherit; }
 .interview-rubric dd { font: 650 1.15rem var(--mono); margin-top: 5px; }
 .interview-exercises li + li { margin-top: 12px; }
 .interview-saved-notes { white-space: pre-wrap; }
+.dashboard-stories { max-width: 780px; margin: 28px auto 0; }
+.behavioral-links, .behavioral-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.behavioral-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.behavioral-side, .story-form, .story-form label { display: grid; gap: 12px; }
+.behavioral-panel { padding: 19px; }
+.behavioral-heading h2, .story-row h3 { margin: 0; }
+.behavioral-panel textarea, .story-form input:not([type=checkbox]), .interview-answer {
+  width: 100%; padding: 10px; font: inherit; color: var(--text); background: #071e31;
+  border: 1px solid var(--faint-line); border-radius: 8px;
+}
+.behavioral-panel textarea, .interview-answer { resize: vertical; }
+.behavioral-page form textarea { margin: 14px 0; }
+.competency-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.competency-tags span { border: 1px solid var(--faint-line); border-radius: 100px; padding: 3px 9px; font-size: .82rem; }
+.feedback-questions { margin: 10px 0 0; }
+.feedback-questions div { margin-bottom: 10px; }
+.feedback-questions dt { font-weight: 650; }
+.feedback-questions dd { margin: 3px 0 0; color: #c7ddea; }
+.story-bank { margin-top: 22px; }
+.star-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.story-tags { display: flex; flex-wrap: wrap; gap: 10px 16px; border: 1px solid var(--faint-line); border-radius: 8px; }
+.story-tags label { display: flex; align-items: center; gap: 6px; }
+.story-row { border-top: 1px solid var(--faint-line); display: grid; gap: 10px; padding: 14px 0; }
+.story-row summary { cursor: pointer; }
+@media (max-width: 760px) {
+  .behavioral-grid, .star-fields { grid-template-columns: 1fr; }
+}
 .interview-setup details { margin-top: 4px; }
 .interview-setup summary { cursor: pointer; }
 .interview-setup h3 { font-weight: 650; margin-top: 12px; }

@@ -45,7 +45,12 @@ export interface SqlProblem extends ProblemBase {
   hints: [string, string, string]
 }
 
-export type Problem = CodingProblem | ChoiceProblem | SqlProblem
+export interface BehavioralProblem extends ProblemBase {
+  type: 'behavioral'
+  competencies: import('./behavioral.ts').Competency[]
+}
+
+export type Problem = CodingProblem | ChoiceProblem | SqlProblem | BehavioralProblem
 export type SqlCell = string | number | null
 
 export interface SqlGrid {

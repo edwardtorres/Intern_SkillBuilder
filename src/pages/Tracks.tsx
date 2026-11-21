@@ -42,14 +42,15 @@ function TrackDetails({ track }: { track: (typeof tracks)[number] }) {
         {collection.length > 0 && <div className="track-meter">
           <span>Mastery</span><strong>{percent}%</strong>
           <progress max={100} value={percent} aria-label="Mastery">{percent}%</progress>
-          <span>{solved} of {collection.length} solved</span>
+          <span>{solved} of {collection.length} {track.id === 'behavioral' ? 'rated strong' : 'solved'}</span>
         </div>}
       </div>
       {track.id === 'git' && <GitTerminal />}
       {collection.length > 0 ? (
         <section className="problem-list" aria-labelledby="practice-title">
           <div className="list-heading">
-            <h2 id="practice-title">Practice problems</h2>
+            <h2 id="practice-title">{track.id === 'behavioral' ? 'Practice prompts' : 'Practice problems'}</h2>
+            {track.id === 'behavioral' && <Link className="secondary-button" to="/stories">Story Bank <ArrowUpRight size={15} /></Link>}
             <div className="filters" aria-label="Difficulty filter">
               {(['All', 'Easy', 'Medium'] as const).map((option) => <button type="button" aria-pressed={filter === option} onClick={() => setFilter(option)} key={option}>{option}</button>)}
             </div>

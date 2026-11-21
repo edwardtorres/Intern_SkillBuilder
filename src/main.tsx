@@ -13,6 +13,7 @@ import './styles.css'
 const WorkspacePage = lazy(() => import('./pages/Workspace').then((module) => ({ default: module.WorkspacePage })))
 const InterviewPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewPage })))
 const InterviewSessionPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewSessionPage })))
+const StoriesPage = lazy(() => import('./pages/Stories').then((module) => ({ default: module.StoriesPage })))
 const loading = <main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>
 
 createRoot(document.getElementById('root')!).render(
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
           } />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="review" element={<ReviewPage />} />
+          <Route path="stories" element={<Suspense fallback={loading}><StoriesPage /></Suspense>} />
           <Route path="interview" element={<Suspense fallback={loading}><InterviewPage /></Suspense>} />
           <Route path="interview/:sessionId" element={<Suspense fallback={loading}><InterviewSessionPage /></Suspense>} />
           <Route path="stats" element={<UpcomingPage page="stats" />} />

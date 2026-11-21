@@ -86,7 +86,7 @@ async function gradeAndReview(session: InterviewSession) {
       return {
         problemId: exercise.problemId, language: exercise.language,
         work: work.slice(0, 8000), notes: exercise.notes.slice(0, 2400),
-        results: workSummary(exercise.result, exercise.choiceResult).slice(0, 1800),
+        results: problem?.type === 'behavioral' ? 'Evaluate the written response without automated tests.' : workSummary(exercise.result, exercise.choiceResult).slice(0, 1800),
       }
     }) }),
   })

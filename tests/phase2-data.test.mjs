@@ -69,6 +69,26 @@ test('Phase 1 data survives the Dexie migration and old struggles seed reviews',
   assert.equal((await upgraded.review.get('old')).step, 0)
   assert.equal(await upgraded.review.get('after-pass'), undefined)
   assert.equal(await upgraded.interviews.count(), 0)
+  assert.equal(await upgraded.stories.count(), 0)
+})
+
+test('adding the Story Bank preserves Phase 2A review items and interview sessions', async (t) => {
+  const name = 'phase-two-a-migration-fixture'
+  const legacy = new Dexie(name)
+  legacy.version(2).stores({
+    progress: 'problemId', attempts: '++id, problemId, at', chat: '++id, problemId', drafts: 'id',
+    settings: 'id', review: 'problemId, dueAt', interviews: 'id, startedAt, status',
+  })
+  const item = { problemId: 'mirror-sku', dueAt: localDay(23), step: 1, failures: 0 }
+  const session = { id: 'completed', startedAt: localDay(19), status: 'complete', notes: 'Check empty input.' }
+  await legacy.table('review').add(item)
+  await legacy.table('interviews').add(session)
+  legacy.close()
+  const upgraded = new PrepDatabase(name)
+  t.after(async () => { upgraded.close(); await Dexie.delete(name) })
+  assert.deepEqual(await upgraded.review.get(item.problemId), item)
+  assert.deepEqual(await upgraded.interviews.get(session.id), session)
+  assert.equal(await upgraded.stories.count(), 0)
 })
 
 test('all SQL reference queries produce nonempty results and pass grading on both seeds', async () => {

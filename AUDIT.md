@@ -32,3 +32,10 @@
 - Reviewed items become due on local calendar days. Three failures before a first solve enqueue the exercise on the third failure. A track interview uses one exercise, and a mock uses one unsolved easy and one unsolved medium DSA exercise.
 - Browser-checked SQL preview and submission, a live hint, the query timeout, concept grading, review enrollment and advancement, the due badge, mock submission with live scores, saved history, and expiry with an accelerated QA timer. Fixed a Vite reload on the first SQL run.
 - The build and 14 automated tests passed, including the Phase 1 migration, review scheduling, and every SQL reference on both retail datasets. The existing Monaco bundle size warning remains. Behavioral practice and Judge0 remain outside Phase 2A.
+
+## November 20, 2026 · Phase 2B
+
+- Added 12 behavioral prompts, the two-minute response timer, questions-only Gemini feedback, and the STAR Story Bank with dashboard competency coverage. Dexie version 3 adds the story store. Migration tests preserved Phase 1 progress, drafts and chat, plus Phase 2A reviews and interviews.
+- Added Java and C++ for all 12 DSA challenges and six new OOP exercises. The local API uses Judge0 for execution and grades both examples and hidden cases. Documented the official Compose setup and cgroup compatibility fix.
+- The production build and all 22 tests passed. All 30 native references compiled and passed their examples and hidden cases locally. Browser checks verified live Gemini feedback, saved drafts and feedback, Strong mastery credit, Story Bank persistence and coverage, and the Judge0 offline state.
+- No Judge0 URL was configured. Mocked responses covered worker health, polling, grading, compiler errors, and timeouts. Running against the homelab instance remains to be verified after configuration. The existing Monaco bundle size warning remains.

@@ -26,6 +26,14 @@ export const nativeSignatures: Record<string, NativeSignature> = {
   'warehouse-route': { returns: 'int', args: [['floor', 'matrix']] },
   'reroute-chain': { returns: 'chain', args: [['head', 'chain']] },
   'branch-coverage': { returns: 'int', args: [['root', 'tree']] },
+  'merge-part-bins': { returns: 'ints', args: [['left', 'ints'], ['right', 'ints']] },
+  'first-single-sku': { returns: 'text', args: [['arrivals', 'strings']] },
+  'undo-picks': { returns: 'strings', args: [['events', 'strings']] },
+  'rotate-pickups': { returns: 'strings', args: [['orders', 'strings'], ['steps', 'int']] },
+  'shelf-insertion': { returns: 'int', args: [['skus', 'ints'], ['target', 'int']] },
+  'transfer-midpoint': { returns: 'text', args: [['head', 'chain']] },
+  'branch-level-stock': { returns: 'ints', args: [['root', 'tree']] },
+  'longest-quiet-shift': { returns: 'int', args: [['loads', 'ints'], ['budget', 'int']] },
   'java-private-stock': { returns: 'int', args: [['initial', 'int'], ['change', 'int']] },
   'java-price-overloads': { returns: 'int', args: [['unitPrice', 'int'], ['qty', 'int'], ['fee', 'int']] },
   'java-delivery-policy': { returns: 'int', args: [['express', 'bool'], ['distance', 'int']] },
@@ -55,6 +63,8 @@ const starterNotes: Record<string, Record<NativeLanguage, string>> = {
   'compatible-count': { java: 'Each entry is a String or an Object[].', cpp: 'CatalogEntry has isPart, sku, and children fields.' },
   'reroute-chain': { java: 'ListNode has String sku and ListNode next fields.', cpp: 'ListNode has string sku and ListNode* next fields.' },
   'branch-coverage': { java: 'TreeNode has int stock and TreeNode left and right fields.', cpp: 'TreeNode has int stock and TreeNode* left and right fields.' },
+  'transfer-midpoint': { java: 'ListNode has String sku and ListNode next fields.', cpp: 'ListNode has string sku and ListNode* next fields.' },
+  'branch-level-stock': { java: 'TreeNode has int stock and TreeNode left and right fields.', cpp: 'TreeNode has int stock and TreeNode* left and right fields.' },
 }
 
 export function nativeTemplate(id: string, entry: string, language: NativeLanguage, instructions = '') {

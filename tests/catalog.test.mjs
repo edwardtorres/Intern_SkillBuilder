@@ -22,9 +22,9 @@ test('each reference solution passes every visible and hidden case', async () =>
 })
 
 test('seed exercises have unique IDs and each scenario has an answer', () => {
-  assert.equal(coding.filter((problem) => problem.difficulty === 'Easy').length, 8)
-  assert.equal(coding.filter((problem) => problem.difficulty === 'Medium').length, 4)
-  assert.deepEqual(['oop', 'git', 'systems'].map((track) => questions.filter((q) => q.track === track).length), [10, 8, 6])
-  assert.equal(new Set([...coding, ...questions].map((q) => q.id)).size, 36)
+  assert.equal(coding.filter((problem) => problem.difficulty === 'Easy').length, 14)
+  assert.equal(coding.filter((problem) => problem.difficulty === 'Medium').length, 6)
+  assert.deepEqual(['dsa', 'oop', 'git', 'systems'].map((track) => questions.filter((q) => q.track === track).length), [8, 10, 8, 6])
+  assert.equal(new Set([...coding, ...questions].map((q) => q.id)).size, 52)
   for (const question of questions) assert.ok(question.options[choiceGrading[question.id][0]])
 })

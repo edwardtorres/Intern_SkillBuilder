@@ -1,4 +1,12 @@
 export const choiceGrading: Record<string, [index: number, explanation: string]> = {
+  'big-o-fixed': [0, 'One length check and at most one array access take constant time.'],
+  'big-o-linear': [2, 'The loop checks each quantity exactly once.'],
+  'big-o-halving': [1, 'Each iteration halves the remaining value, so the number of iterations grows logarithmically.'],
+  'big-o-all-pairs': [3, 'The inner loop visits n minus one pairs on the first pass, then n minus two, giving a quadratic total.'],
+  'big-o-two-dimensions': [1, 'Every one of the n stores visits each of the m categories.'],
+  'big-o-sort-scan': [2, 'The linear scan is dominated by the comparison sort.'],
+  'big-o-recursive-space': [3, 'All n frames can be active before the final call returns.'],
+  'big-o-branching': [0, 'The call tree doubles with each level and has two to the power n leaves.'],
   'db-normalize': [1, 'Keep the address on the store row. Orders can refer to that store, so updates happen in one place.'],
   'db-index': [3, 'The first column narrows the customer. The second supports returning that customer’s rows in date order.'],
   'db-primary': [0, 'The pair of store ID and SKU uniquely identifies a row even when either value repeats.'],

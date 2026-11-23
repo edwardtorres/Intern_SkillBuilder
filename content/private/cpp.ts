@@ -1,4 +1,65 @@
 export const cppReferences: Record<string, string> = {
+  'merge-part-bins': `vector<int> mergePartBins(vector<int> left, vector<int> right) {
+    vector<int> merged(left.size() + right.size());
+    merge(left.begin(), left.end(), right.begin(), right.end(), merged.begin());
+    return merged;
+}`,
+  'first-single-sku': `string firstSingleSku(vector<string> arrivals) {
+    unordered_map<string, int> counts;
+    for (const string& sku : arrivals) ++counts[sku];
+    for (const string& sku : arrivals) if (counts[sku] == 1) return sku;
+    return "";
+}`,
+  'undo-picks': `vector<string> undoPicks(vector<string> events) {
+    vector<string> picks;
+    for (const string& event : events) {
+        if (event != "UNDO") picks.push_back(event);
+        else if (!picks.empty()) picks.pop_back();
+    }
+    return picks;
+}`,
+  'rotate-pickups': `vector<string> rotatePickups(vector<string> orders, int steps) {
+    if (!orders.empty()) rotate(orders.begin(), orders.begin() + steps % orders.size(), orders.end());
+    return orders;
+}`,
+  'shelf-insertion': `int shelfInsertion(vector<int> skus, int target) {
+    return static_cast<int>(lower_bound(skus.begin(), skus.end(), target) - skus.begin());
+}`,
+  'transfer-midpoint': `string transferMidpoint(ListNode* head) {
+    ListNode *slow = head, *fast = head;
+    while (fast && fast->next) {
+        slow = slow->next;
+        fast = fast->next->next;
+    }
+    return slow ? slow->sku : "";
+}`,
+  'branch-level-stock': `vector<int> branchLevelStock(TreeNode* root) {
+    if (!root) return {};
+    queue<TreeNode*> pending;
+    vector<int> totals;
+    pending.push(root);
+    while (!pending.empty()) {
+        long long total = 0;
+        for (auto left = pending.size(); left > 0; --left) {
+            TreeNode* node = pending.front();
+            pending.pop();
+            total += node->stock;
+            if (node->left) pending.push(node->left);
+            if (node->right) pending.push(node->right);
+        }
+        totals.push_back(static_cast<int>(total));
+    }
+    return totals;
+}`,
+  'longest-quiet-shift': `int longestQuietShift(vector<int> loads, int budget) {
+    int left = 0, total = 0, best = 0;
+    for (int right = 0; right < static_cast<int>(loads.size()); ++right) {
+        total += loads[right];
+        while (total > budget) total -= loads[left++];
+        best = max(best, right - left + 1);
+    }
+    return best;
+}`,
   'mirror-sku': `bool mirrorSku(string sku) {
     string cleaned;
     for (unsigned char c : sku) {

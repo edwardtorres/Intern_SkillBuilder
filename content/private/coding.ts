@@ -58,4 +58,138 @@ export const codingGrading: Record<string, GradingData> = {
     [{ args: [{ stock: -3, left: { stock: -5, left: null, right: null }, right: null }], expected: -8 }, { args: [{ stock: -1, left: null, right: null }], expected: -1 }],
     ['function branchCoverage(root) {', '  if (!root) return 0;', '  function walk(node) {', '    if (!node.left && !node.right) return node.stock;', '    const children = [node.left, node.right].filter(Boolean);', '    return node.stock + Math.max(...children.map(walk));', '  }', '  return walk(root);', '}'],
     ['def branchCoverage(root):', '    if root is None:', '        return 0', '    children = [root[key] for key in ("left", "right") if root[key] is not None]', '    return root["stock"] + max((branchCoverage(child) for child in children), default=0)']),
+  'merge-part-bins': grading(
+    [{ args: [[-8, -2, 4], [-8, 0]], expected: [-8, -8, -2, 0, 4] }, { args: [[], []], expected: [] }, { args: [[1, 2], []], expected: [1, 2] }],
+    [`function mergePartBins(left, right) {
+  const merged = [];
+  let a = 0, b = 0;
+  while (a < left.length && b < right.length) {
+    merged.push(left[a] <= right[b] ? left[a++] : right[b++]);
+  }
+  return merged.concat(left.slice(a), right.slice(b));
+}`],
+    [`def mergePartBins(left, right):
+    merged = []
+    a = b = 0
+    while a < len(left) and b < len(right):
+        if left[a] <= right[b]:
+            merged.append(left[a])
+            a += 1
+        else:
+            merged.append(right[b])
+            b += 1
+    return merged + left[a:] + right[b:]`]),
+  'first-single-sku': grading(
+    [{ args: [[]], expected: '' }, { args: [['__proto__', 'a', 'A', '__proto__']], expected: 'a' }, { args: [['A', 'A', 'B']], expected: 'B' }],
+    [`function firstSingleSku(arrivals) {
+  const counts = new Map();
+  for (const sku of arrivals) counts.set(sku, (counts.get(sku) ?? 0) + 1);
+  return arrivals.find(sku => counts.get(sku) === 1) ?? "";
+}`],
+    [`def firstSingleSku(arrivals):
+    from collections import Counter
+    counts = Counter(arrivals)
+    return next((sku for sku in arrivals if counts[sku] == 1), "")`]),
+  'undo-picks': grading(
+    [{ args: [[]], expected: [] }, { args: [['A', 'A', 'UNDO', 'B', 'B']], expected: ['A', 'B', 'B'] }, { args: [['UNDO', 'undo']], expected: ['undo'] }],
+    [`function undoPicks(events) {
+  const picks = [];
+  for (const event of events) {
+    if (event === "UNDO") picks.pop();
+    else picks.push(event);
+  }
+  return picks;
+}`],
+    [`def undoPicks(events):
+    picks = []
+    for event in events:
+        if event == "UNDO":
+            if picks:
+                picks.pop()
+        else:
+            picks.append(event)
+    return picks`]),
+  'rotate-pickups': grading(
+    [{ args: [[], 999], expected: [] }, { args: [['A', 'B', 'C'], 1_000_000_000], expected: ['B', 'C', 'A'] }, { args: [['A', 'A', 'B'], 0], expected: ['A', 'A', 'B'] }],
+    [`function rotatePickups(orders, steps) {
+  if (!orders.length) return [];
+  const start = steps % orders.length;
+  return orders.slice(start).concat(orders.slice(0, start));
+}`],
+    [`def rotatePickups(orders, steps):
+    if not orders:
+        return []
+    start = steps % len(orders)
+    return orders[start:] + orders[:start]`]),
+  'shelf-insertion': grading(
+    [{ args: [[], 91], expected: 0 }, { args: [[0, 3], 6], expected: 2 }, { args: [[-3, -3, -2], -3], expected: 0 }],
+    [`function shelfInsertion(skus, target) {
+  let lo = 0, hi = skus.length;
+  while (lo < hi) {
+    const mid = lo + Math.floor((hi - lo) / 2);
+    if (skus[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}`],
+    [`def shelfInsertion(skus, target):
+    from bisect import bisect_left
+    return bisect_left(skus, target)`]),
+  'transfer-midpoint': grading(
+    [{ args: [{ sku: 'X', next: null }], expected: 'X' },
+      { args: [{ sku: 'A', next: { sku: 'J', next: { sku: 'K', next: null } } }], expected: 'J' },
+      { args: [{ sku: 'A', next: { sku: 'B', next: null } }], expected: 'B' }],
+    [`function transferMidpoint(head) {
+  let slow = head, fast = head;
+  while (fast && fast.next) {
+    slow = slow.next;
+    fast = fast.next.next;
+  }
+  return slow?.sku ?? "";
+}`],
+    [`def transferMidpoint(head):
+    slow = fast = head
+    while fast is not None and fast["next"] is not None:
+        slow = slow["next"]
+        fast = fast["next"]["next"]
+    return slow["sku"] if slow is not None else ""`]),
+  'branch-level-stock': grading(
+    [{ args: [{ stock: -10, left: null, right: { stock: 0, left: { stock: 0, left: null, right: null }, right: null } }], expected: [-10, 0, 0] },
+      { args: [{ stock: 5, left: { stock: 7, left: null, right: null }, right: { stock: 9, left: null, right: null } }], expected: [5, 16] }],
+    [`function branchLevelStock(root) {
+  let level = root ? [root] : [];
+  const totals = [];
+  while (level.length) {
+    totals.push(level.reduce((sum, node) => sum + node.stock, 0));
+    level = level.flatMap(node => [node.left, node.right].filter(Boolean));
+  }
+  return totals;
+}`],
+    [`def branchLevelStock(root):
+    level = [root] if root else []
+    totals = []
+    while level:
+        totals.append(sum(node["stock"] for node in level))
+        level = [node[key] for node in level for key in ("left", "right") if node[key] is not None]
+    return totals`]),
+  'longest-quiet-shift': grading(
+    [{ args: [[9, 9], 8], expected: 0 }, { args: [[], 0], expected: 0 }, { args: [[2, 0, 2, 0, 2], 4], expected: 4 }],
+    [`function longestQuietShift(loads, budget) {
+  let left = 0, sum = 0, best = 0;
+  for (let right = 0; right < loads.length; right++) {
+    sum += loads[right];
+    while (sum > budget) sum -= loads[left++];
+    best = Math.max(best, right - left + 1);
+  }
+  return best;
+}`],
+    [`def longestQuietShift(loads, budget):
+    left = total = best = 0
+    for right, load in enumerate(loads):
+        total += load
+        while total > budget:
+            total -= loads[left]
+            left += 1
+        best = max(best, right - left + 1)
+    return best`]),
 }

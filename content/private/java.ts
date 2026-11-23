@@ -1,4 +1,77 @@
 export const javaReferences: Record<string, string> = {
+  'merge-part-bins': `int[] mergePartBins(int[] left, int[] right) {
+    int[] merged = new int[left.length + right.length];
+    int a = 0, b = 0;
+    for (int i = 0; i < merged.length; i++) {
+        if (b == right.length || (a < left.length && left[a] <= right[b])) merged[i] = left[a++];
+        else merged[i] = right[b++];
+    }
+    return merged;
+}`,
+  'first-single-sku': `String firstSingleSku(String[] arrivals) {
+    Map<String, Integer> counts = new HashMap<>();
+    for (String sku : arrivals) counts.merge(sku, 1, Integer::sum);
+    for (String sku : arrivals) if (counts.get(sku) == 1) return sku;
+    return "";
+}`,
+  'undo-picks': `String[] undoPicks(String[] events) {
+    List<String> picks = new ArrayList<>();
+    for (String event : events) {
+        if (!event.equals("UNDO")) picks.add(event);
+        else if (!picks.isEmpty()) picks.remove(picks.size() - 1);
+    }
+    return picks.toArray(new String[0]);
+}`,
+  'rotate-pickups': `String[] rotatePickups(String[] orders, int steps) {
+    String[] result = new String[orders.length];
+    if (orders.length == 0) return result;
+    int start = steps % orders.length;
+    for (int i = 0; i < orders.length; i++) result[i] = orders[(start + i) % orders.length];
+    return result;
+}`,
+  'shelf-insertion': `int shelfInsertion(int[] skus, int target) {
+    int lo = 0, hi = skus.length;
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (skus[mid] < target) lo = mid + 1;
+        else hi = mid;
+    }
+    return lo;
+}`,
+  'transfer-midpoint': `String transferMidpoint(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast != null && fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    return slow == null ? "" : slow.sku;
+}`,
+  'branch-level-stock': `int[] branchLevelStock(TreeNode root) {
+    if (root == null) return new int[0];
+    Deque<TreeNode> pending = new ArrayDeque<>();
+    List<Integer> totals = new ArrayList<>();
+    pending.add(root);
+    while (!pending.isEmpty()) {
+        long total = 0;
+        for (int left = pending.size(); left > 0; left--) {
+            TreeNode node = pending.remove();
+            total += node.stock;
+            if (node.left != null) pending.add(node.left);
+            if (node.right != null) pending.add(node.right);
+        }
+        totals.add((int) total);
+    }
+    return totals.stream().mapToInt(Integer::intValue).toArray();
+}`,
+  'longest-quiet-shift': `int longestQuietShift(int[] loads, int budget) {
+    int left = 0, total = 0, best = 0;
+    for (int right = 0; right < loads.length; right++) {
+        total += loads[right];
+        while (total > budget) total -= loads[left++];
+        best = Math.max(best, right - left + 1);
+    }
+    return best;
+}`,
   'mirror-sku': `boolean mirrorSku(String sku) {
     int left = 0, right = sku.length() - 1;
     while (left < right) {

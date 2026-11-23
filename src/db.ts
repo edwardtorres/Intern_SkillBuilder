@@ -40,6 +40,12 @@ export interface Settings {
   timer: 30 | 45
 }
 
+export type PracticeEvent = { id?: number; problemId: string; at: number } & (
+  { type: 'hint'; level: Exclude<HintLevel, 0> }
+  | { type: 'assisted' }
+  | { type: 'baseline'; level: HintLevel; assisted: boolean }
+)
+
 export class PrepDatabase extends Dexie {
   progress!: Table<Progress, string>
   attempts!: Table<Attempt, number>
@@ -49,6 +55,7 @@ export class PrepDatabase extends Dexie {
   review!: Table<ReviewItem, string>
   interviews!: Table<InterviewSession, string>
   stories!: Table<Story, string>
+  activity!: Table<PracticeEvent, number>
 
   constructor(name = 'intern-prep') {
     super(name)
@@ -85,6 +92,12 @@ export class PrepDatabase extends Dexie {
       await transaction.table<ReviewItem>('review').bulkAdd(queued)
     })
     this.version(3).stores({ stories: 'id, updatedAt' })
+    this.version(4).stores({ activity: '++id, at' }).upgrade(async (transaction) => {
+      const at = Date.now()
+      const progress = await transaction.table<Progress>('progress').toArray()
+      await transaction.table<PracticeEvent>('activity').bulkAdd(progress.flatMap((item) =>
+        item.hintLevel || item.assisted ? [{ problemId: item.problemId, at, type: 'baseline', level: item.hintLevel, assisted: item.assisted }] : []))
+    })
   }
 }
 
@@ -125,12 +138,16 @@ async function applyReviewEvent(problemId: string, event: ReviewEvent, at: numbe
 }
 
 export function updateProgress(problemId: string, update: (progress: Progress) => void, event?: ReviewEvent) {
-  return db.transaction('rw', db.progress, db.review, async () => {
+  return db.transaction('rw', db.progress, db.review, db.activity, async () => {
     const progress = await db.progress.get(problemId) ?? blankProgress(problemId)
     const previousHint = progress.hintLevel
+    const previouslyAssisted = progress.assisted
     update(progress)
     const reviewEvent = event ?? (progress.hintLevel > previousHint ? { type: 'hint', level: progress.hintLevel } as const : undefined)
-    if (reviewEvent) await applyReviewEvent(problemId, reviewEvent, Date.now())
+    const at = Date.now()
+    if (reviewEvent) await applyReviewEvent(problemId, reviewEvent, at)
+    if (reviewEvent?.type === 'hint' && reviewEvent.level !== 0) await db.activity.add({ problemId, at, type: 'hint', level: reviewEvent.level })
+    if (!previouslyAssisted && progress.assisted) await db.activity.add({ problemId, at, type: 'assisted' })
     await db.progress.put(progress)
   })
 }
@@ -164,7 +181,7 @@ export function streak(attempts: Attempt[], now = new Date()) {
 }
 
 export async function resetProgress() {
-  await db.transaction('rw', [db.progress, db.attempts, db.chat, db.drafts, db.review, db.interviews], async () => {
-    await Promise.all([db.progress.clear(), db.attempts.clear(), db.chat.clear(), db.drafts.clear(), db.review.clear(), db.interviews.clear()])
+  await db.transaction('rw', [db.progress, db.attempts, db.chat, db.drafts, db.review, db.interviews, db.activity], async () => {
+    await Promise.all([db.progress.clear(), db.attempts.clear(), db.chat.clear(), db.drafts.clear(), db.review.clear(), db.interviews.clear(), db.activity.clear()])
   })
 }

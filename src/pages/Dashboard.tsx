@@ -23,7 +23,7 @@ export function Dashboard() {
   const days = streak(attempts)
 
   return (
-    <main id="main" className="dashboard">
+    <main id="main" tabIndex={-1} className="dashboard">
       <section className="dashboard-hero page-gutter" aria-labelledby="dashboard-title">
         <div className="hero-head">
           <div className="hero-title">

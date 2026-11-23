@@ -45,7 +45,7 @@ export function ReviewPage() {
   const due = queue.filter((item) => item.dueAt <= now)
   const upcoming = queue.filter((item) => item.dueAt > now)
 
-  return <main id="main" className="interior page-gutter">
+  return <main id="main" tabIndex={-1} className="interior page-gutter">
     <BackLink />
     <h1>Review Queue<span>.</span></h1>
     <p>Solve a due problem with zero hints and at most one failed submission to advance its review schedule.</p>

@@ -13,7 +13,7 @@ export function BackLink({ to = '/', children = 'All tracks' }: { to?: string; c
 }
 
 export function MissingPage() {
-  return <main id="main" className="interior page-gutter"><BackLink /><h1>Page not found.</h1><p>Choose a track to return to practice.</p></main>
+  return <main id="main" tabIndex={-1} className="interior page-gutter"><BackLink /><h1>Page not found.</h1><p>Choose a track to return to practice.</p></main>
 }
 
 export function TrackPage() {
@@ -31,7 +31,7 @@ function TrackDetails({ track }: { track: (typeof tracks)[number] }) {
   const percent = mastery(collection, scores)
   const solved = collection.filter(({ id }) => scores.get(id)?.solved).length
   return (
-    <main id="main" className="interior page-gutter">
+    <main id="main" tabIndex={-1} className="interior page-gutter">
       <BackLink />
       <div className="track-hero">
         <div>

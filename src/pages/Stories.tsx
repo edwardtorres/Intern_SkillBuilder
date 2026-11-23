@@ -13,7 +13,7 @@ export function StoriesPage() {
   const stories = useLiveQuery(() => db.stories.orderBy('updatedAt').reverse().toArray())
   const [editing, setEditing] = useState<Story | 'new'>()
 
-  return <main id="main" className="interior page-gutter">
+  return <main id="main" tabIndex={-1} className="interior page-gutter">
     <BackLink to="/track/behavioral">Behavioral prompts</BackLink>
     <h1>Story Bank<span>.</span></h1>
     <p>Save real examples in Situation, Task, Action, and Result format. Tag the competencies each story demonstrates.</p>

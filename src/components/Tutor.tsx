@@ -6,11 +6,12 @@ import { apiRequest, errorMessage } from '../api'
 import { db, updateProgress } from '../db'
 import type { Progress } from '../db'
 import type { EditorLanguage, HintLevel, Problem, RevealedHint } from '../../content/types'
+import { useTutorState } from '../use-tutor-state'
 
 type MascotState = 'idle' | 'thinking' | 'celebrating'
 
 function Mascot({ state }: { state: MascotState }) {
-  return <svg className={'mascot mascot-' + state} viewBox="0 0 126 108" aria-hidden="true" fill="none">
+  return <svg className={'mascot mascot-' + state} viewBox="0 0 126 108" role="img" aria-label={'Tutor mascot · ' + state} fill="none">
     <path className="mascot-spark" d="M22 23v12M16 29h12M104 19v9M99.5 23.5h9M113 49v8M109 53h8" stroke="#ffc2ad" strokeWidth="2" strokeLinecap="round" />
     <ellipse cx="62" cy="96" rx="35" ry="6" fill="#061726" opacity=".65" />
     <path d="M56 18c-9 2-17 9-20 21-3 9-1 12-9 18-5 4-8 7-7 12 1 4 6 5 13 2-1 12-1 23 6 25 5 2 10-1 14-7 6 2 14 2 20-1 5 6 10 8 15 5 5-2 6-10 2-20 5 1 13 1 16-4 3-5-1-9-6-11-8-3-10-4-12-15-2-11-13-26-24-26-3 0-5 1-8 1Z" fill="#e9f4f8" stroke="#081b2b" strokeWidth="2.2" strokeLinejoin="round" />
@@ -34,6 +35,7 @@ interface TutorProps {
 
 export function Tutor({ problem, work, language, progress, resultSummary, celebrating, reviewRound }: TutorProps) {
   const conversation = reviewRound === undefined ? problem.id : problem.id + ':review:' + reviewRound
+  const tutorState = useTutorState()
   const turns = useLiveQuery(() => db.chat.where('problemId').equals(conversation).sortBy('id'), [conversation], [])
   const [reviewHint, setReviewHint] = useState<HintLevel>(0)
   const hintLevel = reviewRound === undefined ? progress.hintLevel : reviewHint
@@ -55,7 +57,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
     setHintBusy(true)
     setError('')
     try {
-      await db.transaction('rw', db.progress, db.chat, db.review, async () => {
+      await db.transaction('rw', db.progress, db.chat, db.review, db.activity, async () => {
         if (reviewRound !== undefined) {
           const level = (reviewHint + 1) as RevealedHint
           await updateProgress(problem.id, (score) => {
@@ -103,7 +105,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
   async function ask(event: FormEvent) {
     event.preventDefault()
     const question = input.trim()
-    if (!question || clearing || request.current) return
+    if (!question || clearing || request.current || tutorState !== 'ready') return
     const controller = new AbortController()
     request.current = controller
     setPending(true)
@@ -175,11 +177,14 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
         {pending && !partial && <p className="chat-turn assistant">Thinking…</p>}
         {partial && <p className="chat-turn assistant">{partial}</p>}
       </div>
+      {tutorState !== 'ready' && <p className="tutor-error" role="status">{tutorState === 'checking'
+        ? 'Checking the tutor connection…'
+        : 'Tutor offline. Check your Gemini settings and restart the API. Built-in hints are still available.'}</p>}
       {error && <p className="tutor-error" role="alert">{error}</p>}
       <form className="chat-form" onSubmit={ask}>
         <label className="sr-only" htmlFor="tutor-input">Ask the tutor</label>
         <span id="tutor-shortcuts" className="sr-only">Press Enter to send or Shift+Enter for a new line.</span>
-        <textarea id="tutor-input" aria-describedby="tutor-shortcuts" placeholder="Ask the tutor…" rows={2} value={input}
+        <textarea id="tutor-input" aria-describedby="tutor-shortcuts" placeholder="Ask the tutor…" rows={2} value={input} disabled={tutorState !== 'ready'}
           onChange={(event) => setInput(event.target.value)} maxLength={1600}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
@@ -187,7 +192,7 @@ export function Tutor({ problem, work, language, progress, resultSummary, celebr
             event.currentTarget.form?.requestSubmit()
           }}
         />
-        <button type="submit" title="Send message" aria-label="Send message" disabled={clearing || pending || !input.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
+        <button type="submit" title="Send message" aria-label="Send message" disabled={tutorState !== 'ready' || clearing || pending || !input.trim()}><ArrowUp size={19} aria-hidden="true" /></button>
       </form>
     </div>
     <Mascot state={mascotState} />

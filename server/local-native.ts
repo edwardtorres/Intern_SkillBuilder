@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { access, mkdtemp, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, delimiter, isAbsolute, join } from 'node:path'
@@ -44,7 +44,7 @@ async function executable(file: string) {
   if (!isAbsolute(file)) return
   try {
     await access(file, constants.X_OK)
-    return file
+    return (await stat(file)).isFile() ? file : undefined
   } catch { return undefined }
 }
 
@@ -83,7 +83,7 @@ async function inTemp<T>(run: (folder: string) => Promise<T>): Promise<T> {
   }
 }
 
-let launcher: Promise<string | undefined> | undefined
+let launcher: Promise<Buffer | undefined> | undefined
 
 function windowsLauncher() {
   return launcher ??= (async () => {
@@ -97,10 +97,7 @@ function windowsLauncher() {
       const source = fileURLToPath(new URL('./windows-runner.cs', import.meta.url))
       const compiled = await capture(compiler, ['/nologo', '/optimize+', '/out:' + target, source], folder, 10_000)
       if (compiled.code !== 0) throw new Error(compiled.stderr || compiled.stdout || 'Could not build the Windows native launcher.')
-      // Copy the small tool to an app-owned temp file for this API process.
-      // The compiled bytes are materialized inside each run’s disposable folder.
-      const { readFile } = await import('node:fs/promises')
-      return (await readFile(target)).toString('base64')
+      return readFile(target)
     })
   })()
 }
@@ -153,9 +150,9 @@ function capture(command: string, args: string[], cwd: string, timeout: number, 
 
 export class LocalNativeRunner implements Runner<NativeWork> {
   readonly tools: Tools
-  private readonly windowsJob?: string
+  private readonly windowsJob?: Buffer
 
-  constructor(tools: Tools, windowsJob?: string) {
+  constructor(tools: Tools, windowsJob?: Buffer) {
     this.tools = tools
     this.windowsJob = windowsJob
   }
@@ -196,7 +193,7 @@ export class LocalNativeRunner implements Runner<NativeWork> {
     try {
       return await inTemp(async (folder) => {
         const job = this.windowsJob ? join(folder, 'launcher.exe') : undefined
-        if (job) await writeFile(job, Buffer.from(this.windowsJob!, 'base64'))
+        if (job && this.windowsJob) await writeFile(job, this.windowsJob)
         const launch = (command: string, args: string[], time: number, pathPrefix?: string) =>
           capture(job ?? command, job ? [command, ...args] : args, folder, time, signal, pathPrefix)
         const java = language === 'java'

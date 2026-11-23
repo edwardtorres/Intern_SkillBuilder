@@ -6,7 +6,8 @@ import '@fontsource-variable/jetbrains-mono'
 import { Shell } from './components/Shell'
 import { Dashboard } from './pages/Dashboard'
 import { MissingPage, TrackPage } from './pages/Tracks'
-import { SettingsPage, UpcomingPage } from './pages/Settings'
+import { SettingsPage } from './pages/Settings'
+import { StatsPage } from './pages/Stats'
 import { ReviewPage } from './pages/Review'
 import './styles.css'
 
@@ -14,7 +15,7 @@ const WorkspacePage = lazy(() => import('./pages/Workspace').then((module) => ({
 const InterviewPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewPage })))
 const InterviewSessionPage = lazy(() => import('./pages/Interview').then((module) => ({ default: module.InterviewSessionPage })))
 const StoriesPage = lazy(() => import('./pages/Stories').then((module) => ({ default: module.StoriesPage })))
-const loading = <main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>
+const loading = <main id="main" tabIndex={-1} className="page-gutter interior"><p role="status">Loading workspace…</p></main>
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -33,7 +34,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="stories" element={<Suspense fallback={loading}><StoriesPage /></Suspense>} />
           <Route path="interview" element={<Suspense fallback={loading}><InterviewPage /></Suspense>} />
           <Route path="interview/:sessionId" element={<Suspense fallback={loading}><InterviewSessionPage /></Suspense>} />
-          <Route path="stats" element={<UpcomingPage page="stats" />} />
+          <Route path="stats" element={<StatsPage />} />
           <Route path="*" element={<MissingPage />} />
         </Route>
       </Routes>

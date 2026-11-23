@@ -15,7 +15,7 @@ import type { TaskTab } from '../components/Task'
 import { gradeWork, workSummary } from '../grade-work'
 import { BackLink, MissingPage } from './Tracks'
 import { BehavioralWorkspace } from './Behavioral'
-import { useJudge0Health } from '../use-judge0-health'
+import { useNativeHealth } from '../use-native-health'
 
 const Editor = lazy(() => import('../components/CodeEditor'))
 const labels = { javascript: 'JavaScript', python: 'Python', ...nativeLanguageNames }
@@ -30,7 +30,7 @@ export function WorkspacePage() {
   const reviewItem = useLiveQuery(async () => problemId && search.has('review') ? await db.review.get(problemId) ?? null : null, [problemId, search.has('review')])
   if (!problem) return <MissingPage />
   if (problem.type === 'behavioral') return <BehavioralWorkspace key={problem.id} problem={problem} />
-  if (!settings || (search.has('review') && reviewItem === undefined)) return <main id="main" className="page-gutter interior"><p role="status">Loading workspace…</p></main>
+  if (!settings || (search.has('review') && reviewItem === undefined)) return <main id="main" tabIndex={-1} className="page-gutter interior"><p role="status">Loading workspace…</p></main>
   const reviewRound = reviewItem && reviewItem.dueAt <= Date.now() ? reviewItem.dueAt : undefined
   return <Workspace key={problem.id + (search.has('review') ? ':review' : '')} problem={problem} defaultLanguage={settings.language} reviewRound={reviewRound} />
 }
@@ -48,7 +48,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
   const hasEditor = isCoding || isSql
   const [language, setLanguage] = useState<CodingLanguage>(() =>
     (isCoding && problem.nativeOnly) || interview?.exercise.language || defaultLanguage)
-  const availability = useJudge0Health(isCoding)
+  const availability = useNativeHealth(isCoding)
   const offline = isCoding && isNativeLanguage(language) && !availability[language]
   const editorLanguage: EditorLanguage = isSql ? 'sql' : language
   const [review] = useState(reviewRound)
@@ -166,7 +166,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
 
   const Container = interview ? 'section' : 'main'
   return (
-    <Container className={'workspace' + (interview ? '' : ' page-gutter')} id={interview ? undefined : 'main'}>
+    <Container className={'workspace' + (interview ? '' : ' page-gutter')} id={interview ? undefined : 'main'} tabIndex={interview ? undefined : -1}>
       {!interview && <div className="workspace-crumb">
         {review === undefined ? <BackLink to={'/track/' + track.id}>{track.title}</BackLink> : <BackLink to="/review">Review Queue</BackLink>}
         <span>{problem.title}</span>
@@ -194,7 +194,7 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
               }}>
                 {languages.filter((value) => problem.nativeOnly ? value === problem.nativeOnly : !isNativeLanguage(value) || problem.native?.[value]).map((value) => {
                   const disabled = isNativeLanguage(value) && !availability[value]
-                  return <option key={value} value={value} disabled={disabled}>{labels[value]}{disabled ? ' · Coming soon' : ''}</option>
+                  return <option key={value} value={value} disabled={disabled}>{labels[value]}{disabled ? availability.checking ? ' · Checking…' : ' · Unavailable' : ''}</option>
                 })}
               </select>
               <ChevronDown size={15} aria-hidden="true" />
@@ -225,12 +225,14 @@ export function Workspace({ problem, defaultLanguage, reviewRound, interview }: 
             </fieldset>
           </div>}
           <div className="editor-actions">
-            <span>{offline ? 'Coming soon · Judge0 is offline.' : isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : problem.type === 'behavioral' ? 'Write your response in your own words.' : 'Choose one answer.'}</span>
+            <span>{offline && isNativeLanguage(language) ? availability.checking ? 'Checking the local toolchain…' : availability.hints[language] : isSql ? 'Run your query to preview rows.' : isCoding ? 'Run the examples before submitting.' : problem.type === 'behavioral' ? 'Write your response in your own words.' : 'Choose one answer.'}</span>
             <div className="button-row">
               {hasEditor && <button className="secondary-button" disabled={Boolean(busy) || !draftLoaded || offline} onClick={() => void check('run')}><Play size={15} />{busy === 'run' ? 'Running…' : 'Run'}</button>}
               {!interview && <button className="primary-button" disabled={Boolean(busy) || (hasEditor ? !draftLoaded || offline : selection === undefined)} onClick={() => void check('submit')}><Send size={15} />{busy === 'submit' ? 'Checking…' : 'Submit'}</button>}
             </div>
           </div>
+          {isCoding && !problem.nativeOnly && !availability.checking && (!availability.java || !availability.cpp) &&
+            <p className="runner-notice">{[...new Set((['java', 'cpp'] as const).filter((value) => !availability[value]).map((value) => availability.hints[value]))].join(' ')}</p>}
         </section>
         {interview ? <section className="interview-notes glass-card" aria-labelledby="notes-title">
           <div className="panel-heading"><h2 id="notes-title">Think out loud</h2></div>

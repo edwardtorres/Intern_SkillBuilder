@@ -9,6 +9,12 @@ export interface TutorConfig {
   model: string
 }
 
+export interface ServerConfig {
+  tutor: TutorConfig
+  settings: Record<string, string | undefined>
+  runnerMode: 'local' | 'judge0'
+}
+
 export async function readServerSettings(file = configFile) {
   const content = await readFile(file, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return ''
@@ -17,10 +23,14 @@ export async function readServerSettings(file = configFile) {
   return parseEnv(content)
 }
 
-export async function readTutorConfig(file = configFile): Promise<TutorConfig> {
+export async function loadServerConfig(file = configFile): Promise<ServerConfig> {
   const settings = await readServerSettings(file)
   return {
-    apiKey: settings.GEMINI_API_KEY?.trim(),
-    model: settings.GEMINI_MODEL?.trim() || defaultModel,
+    tutor: {
+      apiKey: settings.GEMINI_API_KEY?.trim(),
+      model: settings.GEMINI_MODEL?.trim() || defaultModel,
+    },
+    settings,
+    runnerMode: settings.RUNNER_MODE?.trim() === 'judge0' ? 'judge0' : 'local',
   }
 }

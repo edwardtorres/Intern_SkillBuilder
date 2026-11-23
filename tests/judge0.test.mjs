@@ -3,7 +3,7 @@ import test from 'node:test'
 import { coding } from '../content/coding.ts'
 import { oopProblems } from '../content/oop.ts'
 import { nativeHidden, nativeReferences } from '../content/private/native.ts'
-import { createJudge0, judge0Health, runNative } from '../server/judge0.ts'
+import { createJudge0, judge0Config, judge0Health, runNative } from '../server/judge0.ts'
 
 const config = { url: 'http://judge0.test:2358', token: 'fixture-token' }
 const problem = coding[0]
@@ -77,12 +77,12 @@ test('Judge0 exposes compile errors and handles timeout, missing workers, and an
   assert.match((await runNative(problem, 'cpp', 'x', 'run', signal, time.client)).error, /timed out/)
   const offline = mockJudge(() => assert.fail('should not submit without workers'), [{ available: 0 }])
   assert.equal((await runNative(problem, 'cpp', 'x', 'run', signal, offline.client)).runtimeUnavailable, true)
-  assert.deepEqual(await judge0Health(Promise.resolve(undefined)), { java: false, cpp: false })
-  assert.deepEqual(await judge0Health(Promise.reject(new Error('bad URL'))), { java: false, cpp: false })
+  assert.deepEqual(await judge0Health(), { java: false, cpp: false })
+  assert.throws(() => judge0Config({ JUDGE0_URL: 'file:///tmp' }), /Invalid JUDGE0_URL/)
 })
 
-test('18 exercises provide all 30 native starter and reference pairs', () => {
-  assert.equal(coding.length, 12)
+test('26 exercises provide all 46 native starter and reference pairs', () => {
+  assert.equal(coding.length, 20)
   assert.equal(oopProblems.filter((problem) => problem.nativeOnly === 'java').length, 3)
   assert.equal(oopProblems.filter((problem) => problem.nativeOnly === 'cpp').length, 3)
   for (const problem of [...coding, ...oopProblems]) {

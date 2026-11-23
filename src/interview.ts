@@ -4,12 +4,12 @@ import type { Language, TrackId } from '../content/types'
 import type { InterviewExercise, InterviewFeedback, InterviewSession } from '../content/interview'
 import { db } from './db'
 import { gradeWork, workSummary } from './grade-work'
-import type { Judge0Availability } from './use-judge0-health'
+import type { NativeAvailability } from './use-native-health'
 
 type Selection = TrackId | 'mock'
 const reviews = new Map<string, Promise<void>>()
 
-export function chooseInterviewProblems(selection: Selection, solved: Set<string>, availability?: Judge0Availability) {
+export function chooseInterviewProblems(selection: Selection, solved: Set<string>, availability?: NativeAvailability) {
   const candidates = problems.filter((problem) => problem.track === (selection === 'mock' ? 'dsa' : selection)
     && (problem.type !== 'code' || !problem.nativeOnly || availability?.[problem.nativeOnly]))
   const unsolved = candidates.filter(({ id }) => !solved.has(id))
@@ -19,7 +19,7 @@ export function chooseInterviewProblems(selection: Selection, solved: Set<string
   return easy && medium ? [easy, medium] : []
 }
 
-export async function startInterview(track: Selection, minutes: InterviewSession['minutes'], language: Language, availability?: Judge0Availability) {
+export async function startInterview(track: Selection, minutes: InterviewSession['minutes'], language: Language, availability?: NativeAvailability) {
   return db.transaction('rw', db.interviews, db.progress, async () => {
     const now = Date.now()
     const current = (await db.interviews.toArray()).find((item) => !item.endedAt && item.deadlineAt > now)

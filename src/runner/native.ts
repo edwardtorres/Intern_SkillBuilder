@@ -2,19 +2,19 @@ import type { NativeLanguage, RunResult } from '../../content/types'
 import { apiRequest } from '../api'
 import type { Runner } from './index'
 
-interface JudgeRequest {
+interface NativeRequest {
   problemId: string
   code: string
   action: 'run' | 'submit'
 }
 
-function judge0Runner(language: NativeLanguage): Runner<JudgeRequest> {
+function apiRunner(language: NativeLanguage): Runner<NativeRequest> {
   return {
     async run({ problemId, code, action }, signal): Promise<RunResult> {
-      const response = await apiRequest(problemId, 'judge', { language, code, action }, signal)
+      const response = await apiRequest(problemId, 'native', { language, code, action }, signal)
       return response.json()
     },
   }
 }
 
-export const judgeRunners = { java: judge0Runner('java'), cpp: judge0Runner('cpp') }
+export const nativeRunners = { java: apiRunner('java'), cpp: apiRunner('cpp') }

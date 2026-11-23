@@ -10,7 +10,7 @@ import { workSummary } from '../grade-work'
 import { endInterview, reviewFinishedInterview, saveInterviewExercise, startInterview } from '../interview'
 import { BackLink, MissingPage } from './Tracks'
 import { Workspace } from './Workspace'
-import { useJudge0Health } from '../use-judge0-health'
+import { useNativeHealth } from '../use-native-health'
 
 function trackLabel(track: InterviewSession['track']) {
   return track === 'mock' ? 'Mock interview' : tracks.find(({ id }) => id === track)?.title ?? 'Interview'
@@ -29,7 +29,7 @@ export function InterviewPage() {
   const [duration, setDuration] = useState<InterviewSession['minutes']>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const availability = useJudge0Health(track === 'oop')
+  const availability = useNativeHealth(track === 'oop')
   const minutes = duration ?? settings?.timer ?? 30
   const active = sessions.find(({ endedAt, deadlineAt }) => !endedAt && deadlineAt > Date.now())
   const activeTracks = tracks.filter(({ id }) => problems.some(({ track }) => track === id))
@@ -48,7 +48,7 @@ export function InterviewPage() {
     }
   }
 
-  return <main id="main" className="interior page-gutter">
+  return <main id="main" tabIndex={-1} className="interior page-gutter">
     <BackLink />
     <h1>Interview Mode<span>.</span></h1>
     <section className="glass-card interview-setup" aria-labelledby="interview-setup">
@@ -84,7 +84,7 @@ export function InterviewPage() {
 export function InterviewSessionPage() {
   const { sessionId } = useParams()
   const session = useLiveQuery(async () => sessionId ? await db.interviews.get(sessionId) ?? null : null, [sessionId])
-  if (session === undefined) return <main id="main" className="interior page-gutter"><p role="status">Loading interview…</p></main>
+  if (session === undefined) return <main id="main" tabIndex={-1} className="interior page-gutter"><p role="status">Loading interview…</p></main>
   if (session === null) return <MissingPage />
   return <InterviewSessionView session={session} key={session.id} />
 }
@@ -150,7 +150,7 @@ function InterviewSessionView({ session }: { session: InterviewSession }) {
   const problem = problems.find(({ id }) => id === exercise?.problemId)
   if (!problem) return <MissingPage />
 
-  if (session.endedAt) return <main id="main" className="interior page-gutter">
+  if (session.endedAt) return <main id="main" tabIndex={-1} className="interior page-gutter">
     <BackLink to="/interview">Interview history</BackLink>
     <h1>Interview review<span>.</span></h1>
     <p>{trackLabel(session.track)} · {clock(session.endedAt - session.startedAt)} of {session.minutes}:00 used</p>
@@ -187,7 +187,7 @@ function InterviewSessionView({ session }: { session: InterviewSession }) {
     </section>
   </main>
 
-  return <main id="main" className="interview-session page-gutter">
+  return <main id="main" tabIndex={-1} className="interview-session page-gutter">
     <div className="interview-bar">
       <div><h1>{trackLabel(session.track)}</h1>
         <span className="interview-clock" role="timer" aria-label="Time remaining"><Clock3 size={16} aria-hidden="true" /> {clock(remaining)}</span>

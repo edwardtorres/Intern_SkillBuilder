@@ -1,16 +1,15 @@
-import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { ApiError, GoogleGenAI } from '@google/genai'
 import type { Request, Response } from 'express'
 import { behavioralCriteria } from '../content/behavioral.ts'
 import type { BehavioralFeedback } from '../content/behavioral.ts'
 import type { BehavioralProblem } from '../content/types.ts'
-import { readTutorConfig } from './tutor-config.ts'
 import type { TutorConfig } from './tutor-config.ts'
 
 const criteria = Object.keys(behavioralCriteria) as (keyof typeof behavioralCriteria)[]
 const ratings = ['strong', 'developing', 'needs-work']
 const words = (text: string) => text.toLowerCase().match(/[a-z0-9]+(?:['’][a-z]+)?/g) ?? []
 const firstPerson = /\b(?:i|me|my|mine|myself|we|us|our|ours|ourselves)\b/i
-const suggestedWording = /\b(?:how about saying|you (?:could|can|might) say|(?:try|consider) saying|say something like|(?:rewrite|word|phrase) it as)\b/i
+const suggestedWording = /\b(?:how about saying|you (?:could|can|might) say|(?:try|consider|would|could) saying|say something like|(?:rewrite|word|phrase) it as|(?:how|does|would) this sound)\b/i
 const questionStart = /^(?:(?:if|beyond|given|during|before|after|looking back|for example)\b[^,]+,\s*)?(?:what|where|which|when|who|why|how|could|would|can|should|did|do|does|is|are|was|were|have|has|might)\b/i
 const windowSize = 7
 
@@ -45,13 +44,19 @@ export function validateBehavioralFeedback(value: unknown, answer: string): Beha
   return { rating: entry.rating, questions }
 }
 
-export async function reviewBehavioral(req: Request, res: Response, problem: BehavioralProblem, settings?: TutorConfig) {
+const fallbackQuestions = {
+  structure: 'Which part of the situation or task would help an interviewer understand your actions?',
+  specificity: 'What decision did you make personally that changed what happened?',
+  impact: 'How could you show what changed with a number or observable result?',
+  length: 'Which background details could you shorten to make room for the result?',
+  followUp: 'What would you do differently if this situation came up again?',
+}
+
+export async function reviewBehavioral(req: Request, res: Response, problem: BehavioralProblem, config: TutorConfig) {
   const answer = typeof req.body?.answer === 'string' ? req.body.answer.trim() : ''
   if (!answer || answer.length > 6000) return res.status(400).json({ message: 'Enter a response of up to 6,000 characters.' })
-  const config = settings ?? await readTutorConfig().catch(() => null)
   if (!config?.apiKey) return res.status(503).json({ message: 'Set a Gemini API key in server/.env to get behavioral feedback.' })
-  const model = config.model.replace(/^models\//, '')
-  const thinking = /^gemini-4-/.test(model) || model === 'gemini-3.8-flash'
+  let blocked = false
   try {
     const client = new GoogleGenAI({ apiKey: config.apiKey, vertexai: false })
     const instruction = [
@@ -77,17 +82,18 @@ export async function reviewBehavioral(req: Request, res: Response, problem: Beh
               questions: { type: 'object', required: criteria, properties: Object.fromEntries(criteria.map((key) => [key, { type: 'string' }])) },
             },
           },
-          thinkingConfig: thinking ? { thinkingLevel: ThinkingLevel.LOW } : undefined,
-          maxOutputTokens: thinking ? 2400 : 650,
+          maxOutputTokens: 650,
           abortSignal: signal,
         },
       })
       let feedback
       try { feedback = validateBehavioralFeedback(JSON.parse(response.text ?? ''), answer) } catch { /* Reject malformed feedback. */ }
       if (feedback) return res.json(feedback)
+      blocked = true
     }
-    return res.status(502).json({ message: 'Gemini did not return questions-only feedback. Your answer is saved. Try again.' })
+    return res.json({ questions: fallbackQuestions, fallback: true })
   } catch (error) {
+    if (blocked) return res.json({ questions: fallbackQuestions, fallback: true })
     const status = error instanceof ApiError ? error.status : 0
     res.status(status === 429 || status === 503 ? status : 502).json({ message: 'Gemini could not review this response. Your draft is saved. Try again in a little while.' })
   }

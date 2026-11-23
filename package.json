@@ -1,5 +1,6 @@
 {
   "name": "intern-prep",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,6 +12,7 @@
     "api": "node server/index.ts",
     "check": "tsc --noEmit",
     "test": "node --test",
+    "test:tutor": "node scripts/check-live-tutor.mjs",
     "build": "npm run check && vite build",
     "preview": "concurrently -k -n ui,api \"vite preview\" \"npm run api\""
   },

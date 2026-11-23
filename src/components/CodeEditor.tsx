@@ -36,7 +36,7 @@ export default function CodeEditor({ language, value, onChange }: { language: Ed
     onChange={(text) => onChange(text ?? '')}
     loading={<p className="editor-loading" role="status">Loading editor…</p>}
     options={{
-      ariaLabel: 'Code editor', automaticLayout: true, fontFamily: 'JetBrains Mono Variable, monospace',
+      ariaLabel: 'Code editor. Press Control+M to toggle moving focus with Tab.', automaticLayout: true, fontFamily: 'JetBrains Mono Variable, monospace',
       fontSize: 14, lineHeight: 25, minimap: { enabled: false }, scrollBeyondLastLine: false,
       tabSize: ['python', 'java', 'cpp'].includes(language) ? 4 : 2, padding: { top: 16 }, wordWrap: 'on',
       overviewRulerLanes: 0, renderLineHighlight: 'line',

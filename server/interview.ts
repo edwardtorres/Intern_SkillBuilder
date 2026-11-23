@@ -1,11 +1,11 @@
-import { ApiError, GoogleGenAI, ThinkingLevel } from '@google/genai'
+import { ApiError, GoogleGenAI } from '@google/genai'
 import type { Request, Response } from 'express'
 import { problems } from '../content/index.ts'
 import { rubric } from '../content/interview.ts'
 import type { InterviewFeedback } from '../content/interview.ts'
 import { guardReply, protectedTutorText, tutorLanguage } from './tutor.ts'
 import { behavioralQuestion } from './behavioral.ts'
-import { readTutorConfig } from './tutor-config.ts'
+import type { TutorConfig } from './tutor-config.ts'
 
 const scoreKeys = Object.keys(rubric) as (keyof typeof rubric)[]
 const responseSchema = {
@@ -22,7 +22,7 @@ const responseSchema = {
 }
 const catalog = new Map(problems.map((problem) => [problem.id, problem]))
 
-export async function reviewInterview(req: Request, res: Response) {
+export async function reviewInterview(req: Request, res: Response, config: TutorConfig) {
   const exercises: unknown = req.body?.exercises
   if (!Array.isArray(exercises) || exercises.length < 1 || exercises.length > 2) {
     return res.status(400).json({ message: 'An interview review needs one or two exercises.' })
@@ -42,10 +42,7 @@ export async function reviewInterview(req: Request, res: Response) {
   }).filter((entry) => entry !== null)
   if (entries.length !== exercises.length) return res.status(400).json({ message: 'An interview exercise could not be found.' })
   const behavioral = entries.find(({ problem }) => problem.type === 'behavioral')
-  const config = await readTutorConfig().catch(() => null)
   if (!config?.apiKey) return res.status(503).json({ message: 'Add your Gemini API key to server/.env, then retry the interview review.' })
-  const model = config.model.replace(/^models\//, '')
-  const thinking = /^gemini-4-/.test(model) || model === 'gemini-3.8-flash'
   try {
     const ai = new GoogleGenAI({ apiKey: config.apiKey, vertexai: false })
     const reply = await ai.models.generateContent({
@@ -63,8 +60,7 @@ export async function reviewInterview(req: Request, res: Response) {
         ].join(' '),
         responseMimeType: 'application/json',
         responseJsonSchema: responseSchema,
-        maxOutputTokens: thinking ? 2400 : 850,
-        thinkingConfig: thinking ? { thinkingLevel: ThinkingLevel.LOW } : undefined,
+        maxOutputTokens: 850,
         abortSignal: AbortSignal.timeout(40_000),
       },
     })

@@ -3,7 +3,7 @@ import { isNativeLanguage } from '../content/native'
 import { apiRequest } from './api'
 import type { Attempt } from './db'
 import { runners } from './runner'
-import { judgeRunners } from './runner/judge0'
+import { nativeRunners } from './runner/native'
 import { sqlRunner } from './runner/sql'
 
 interface Work {
@@ -17,7 +17,7 @@ export async function gradeWork(
 ): Promise<Pick<Attempt, 'outcome' | 'language' | 'result' | 'choiceResult'>> {
   if (problem.type === 'code') {
     if (isNativeLanguage(language)) {
-      const result = await judgeRunners[language].run({ problemId: problem.id, code: work, action }, signal)
+      const result = await nativeRunners[language].run({ problemId: problem.id, code: work, action }, signal)
       return { language, result, outcome: outcomeFor(result) }
     }
     const tests: (TestCase & { hidden?: boolean })[] = [...problem.visible]

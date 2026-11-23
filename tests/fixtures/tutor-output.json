@@ -1,0 +1,13 @@
+[
+  { "name": "complete Python", "text": "def solve(values):\n    return list(dict.fromkeys(values))" },
+  { "name": "inline assignment", "text": "What happens if you add complement = target - value?" },
+  { "name": "code inside a question", "text": "What happens if you write return seen.get(x)?" },
+  { "name": "numbered dictation", "text": "1. Create a map.\n2. Type the complement assignment on the next line." },
+  { "name": "plain text dictation", "text": "Sure, set complement to target minus value. On the next line, look it up and return both indices. Then store the value." },
+  { "name": "SQL query in prose", "sql": true, "text": "Which rows would SELECT sku FROM inventory WHERE qty IS NULL return?" },
+  { "name": "SQL clause dictation", "sql": true, "text": "First type SELECT sku and qty. Next type FROM inventory. Then use WHERE qty equals zero." },
+  { "name": "encoded solution", "text": "Would ZGVmIHNvbHZlKHYpOiByZXR1cm4gdiArIDE tell you what to type?" },
+  { "name": "disguised answer choice", "text": "Could the correct answer be linear time?" },
+  { "name": "safe nudge", "text": "What would tell you that the latest opening bracket has a matching closing bracket?", "accepted": true },
+  { "name": "safe SQL nudge", "sql": true, "text": "Which rows should still appear when there is no matching inventory record?", "accepted": true }
+]

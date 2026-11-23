@@ -8,16 +8,19 @@ import type { BehavioralProblem } from '../../content/types'
 import { apiRequest, errorMessage } from '../api'
 import { db, recordAttempt } from '../db'
 import { BackLink } from './Tracks'
+import { useTutorState } from '../use-tutor-state'
 
 const limit = 6000
 const duration = 120_000
 const ratings = { strong: 'Strong', developing: 'Developing', 'needs-work': 'Needs work' }
 
 export function BehavioralWorkspace({ problem }: { problem: BehavioralProblem }) {
+  const tutorState = useTutorState()
   const key = problem.id + ':behavioral'
   const draft = useLiveQuery(async () => (await db.drafts.get(key))?.code ?? '', [key])
   const [edited, setEdited] = useState<string>()
   const [error, setError] = useState('')
+  const [fallback, setFallback] = useState<BehavioralFeedback['questions']>()
   const [pending, setPending] = useState(false)
   const [deadline, setDeadline] = useState<number>()
   const [remaining, setRemaining] = useState(120)
@@ -47,15 +50,17 @@ export function BehavioralWorkspace({ problem }: { problem: BehavioralProblem })
   }
 
   async function submit() {
-    if (request.current || !answer.trim()) return
+    if (request.current || !answer.trim() || tutorState !== 'ready') return
     const controller = new AbortController()
     request.current = controller
     setPending(true)
     setError('')
+    setFallback(undefined)
     const at = Date.now()
     try {
       const response = await apiRequest(problem.id, 'behavioral-feedback', { answer }, controller.signal)
-      const behavioralFeedback: BehavioralFeedback = await response.json()
+      const behavioralFeedback: BehavioralFeedback | { fallback: true; questions: BehavioralFeedback['questions'] } = await response.json()
+      if ('fallback' in behavioralFeedback) { setFallback(behavioralFeedback.questions); return }
       await recordAttempt({
         problemId: problem.id, action: 'submit', at, elapsed: at - start.current,
         outcome: behavioralFeedback.rating === 'strong' ? 'pass' : 'fail', behavioralFeedback,
@@ -69,7 +74,7 @@ export function BehavioralWorkspace({ problem }: { problem: BehavioralProblem })
     }
   }
 
-  return <main className="interior page-gutter behavioral-page" id="main">
+  return <main className="interior page-gutter behavioral-page" id="main" tabIndex={-1}>
     <div className="behavioral-links"><BackLink to="/track/behavioral">Behavioral prompts</BackLink><Link className="back-link" to="/stories">Story Bank</Link></div>
     <h1>{problem.title}</h1>
     <div className="behavioral-grid">
@@ -86,7 +91,7 @@ export function BehavioralWorkspace({ problem }: { problem: BehavioralProblem })
         <textarea id="behavioral-answer" rows={12} value={answer} maxLength={limit} disabled={pending || draft === undefined}
           placeholder="Write your response in your own words…" onChange={(event) => edit(event.target.value)} />
         <div className="behavioral-heading"><span className="muted">{count} {count === 1 ? 'word' : 'words'}</span>
-          <button className="primary-button" disabled={pending || !answer.trim()}><MessageCircle size={15} />{pending ? 'Reviewing…' : 'Get feedback'}</button>
+          <button className="primary-button" disabled={tutorState !== 'ready' || pending || !answer.trim()}><MessageCircle size={15} aria-hidden="true" />{pending ? 'Reviewing…' : 'Get feedback'}</button>
         </div>
         {error && <p role="alert" className="bad">{error}</p>}
       </form>
@@ -97,16 +102,18 @@ export function BehavioralWorkspace({ problem }: { problem: BehavioralProblem })
         </section>
         <section className="glass-card behavioral-panel" aria-live="polite">
           <div className="behavioral-heading"><h2>Coach feedback</h2>{feedback && <strong className={feedback.rating === 'strong' ? 'good' : 'muted'}>{ratings[feedback.rating]}</strong>}</div>
-          {feedback ? <FeedbackQuestions feedback={feedback} /> : <p className="muted">Submit your response for feedback on structure, detail, impact, and length.</p>}
+          {tutorState === 'offline' && <p role="status">Tutor offline. You can keep writing and save your draft.</p>}
+          {fallback ? <><p>Try these questions to refine your draft.</p><FeedbackQuestions questions={fallback} /></>
+            : feedback ? <FeedbackQuestions questions={feedback.questions} /> : <p className="muted">Submit your response for feedback on structure, detail, impact, and length.</p>}
         </section>
       </div>
     </div>
   </main>
 }
 
-function FeedbackQuestions({ feedback }: { feedback: BehavioralFeedback }) {
+function FeedbackQuestions({ questions }: { questions: BehavioralFeedback['questions'] }) {
   return <dl className="feedback-questions">
     {(Object.keys(behavioralCriteria) as (keyof typeof behavioralCriteria)[]).map((key) =>
-      <div key={key}><dt>{behavioralCriteria[key]}</dt><dd>{feedback.questions[key]}</dd></div>)}
+      <div key={key}><dt>{behavioralCriteria[key]}</dt><dd>{questions[key]}</dd></div>)}
   </dl>
 }

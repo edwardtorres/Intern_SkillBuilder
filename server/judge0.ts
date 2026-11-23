@@ -3,14 +3,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { CodingProblem, NativeLanguage, RunResult } from '../content/types.ts'
 import { nativeHidden } from '../content/private/native.ts'
 import { buildNativeHarness, gradeNativeOutput } from './native-harness.ts'
-import { readServerSettings } from './tutor-config.ts'
 
 type LanguageIds = Partial<Record<NativeLanguage, number>>
 interface Judge0Config { url: string; token?: string }
 interface Judge0Result { status?: { id?: number }; stdout?: string; stderr?: string; compile_output?: string }
 
-export async function readJudge0Config(): Promise<Judge0Config | undefined> {
-  const settings = await readServerSettings()
+export function judge0Config(settings: Record<string, string | undefined>): Judge0Config | undefined {
   if (!settings.JUDGE0_URL?.trim()) return
   const url = new URL(settings.JUDGE0_URL.trim())
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
@@ -66,9 +64,9 @@ export function createJudge0(config: Judge0Config, request: typeof fetch = fetch
   }
 }
 
-export async function judge0Health(config = readJudge0Config()): Promise<Record<NativeLanguage, boolean>> {
-  const ids = await config.then<LanguageIds>((settings) => settings ? createJudge0(settings).languages() : {}).catch((): LanguageIds => ({}))
-  return { java: Boolean(ids.java), cpp: Boolean(ids.cpp) }
+export async function judge0Health(client?: ReturnType<typeof createJudge0>): Promise<Record<NativeLanguage, boolean>> {
+  const ids = await client?.languages().catch((): LanguageIds => ({}))
+  return { java: Boolean(ids?.java), cpp: Boolean(ids?.cpp) }
 }
 
 const decode = (value?: string) => typeof value === 'string' ? Buffer.from(value, 'base64').toString('utf8') : ''
@@ -79,8 +77,7 @@ export async function runNative(
   client?: ReturnType<typeof createJudge0>,
 ): Promise<RunResult> {
   try {
-    const config = client ? undefined : await readJudge0Config()
-    const judge = client ?? (config && createJudge0(config))
+    const judge = client
     if (!judge) return unready()
     const id = (await judge.languages(signal))[language]
     if (id === undefined) return unready()
